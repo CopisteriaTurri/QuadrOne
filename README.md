@@ -46,3 +46,8 @@ La versione Python segue `.python-version`; uv è fissato nel workflow.
 
 Se il filesystem non supporta i collegamenti usati dalla cache di uv,
 usare `uv sync --locked --link-mode copy`.
+
+La prova esplorativa Q03 delle librerie native è separata dall'applicazione:
+`uv sync --locked --group q03` e `uv run --locked --group q03 python
+scripts/q03_probe.py`. Usa dati sintetici e viene eseguita in CI su entrambi i
+sistemi. Risultati e limiti sono descritti nell'[ADR 002](docs/adr/002-stack.md).
