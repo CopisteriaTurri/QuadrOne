@@ -1,0 +1,44 @@
+from dataclasses import FrozenInstanceError, replace
+
+import pytest
+
+from quadrone.core import Canvas, Preset, PrintOptions, Recipe, Sides, Source, Transform
+
+
+@pytest.mark.parametrize(
+    "preset,expected",
+    zip(Preset, [(300, 400), (400, 500), (400, 600), (500, 700), (700, 1000)]),
+)
+def test_presets(preset, expected):
+    assert Canvas.from_preset(preset) == Canvas(*expected)
+    assert Canvas.from_preset(preset, landscape=True) == Canvas(*expected[::-1])
+    assert PrintOptions().ppi == 300
+
+
+@pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf")])
+def test_invalid_dimensions(value):
+    with pytest.raises(ValueError):
+        Canvas(value, 600)
+    with pytest.raises(ValueError):
+        Canvas(400, value)
+    with pytest.raises(ValueError):
+        Transform(scale_mm_per_px=value)
+
+
+def test_warning_and_revision():
+    original = Recipe(Source("synthetic-grid", 1200, 1800), Canvas(400, 600))
+    revised = replace(original, sides=Sides(thickness_mm=40))
+    assert revised.sides.return_mm == -10
+    assert revised.sides.warnings
+    assert original.sides.return_mm == 10
+    assert not original.sides.warnings
+    with pytest.raises(FrozenInstanceError):
+        original.canvas.width_mm = 500
+    with pytest.raises((TypeError, FrozenInstanceError)):
+        original.output.ppi = 72
+
+
+@pytest.mark.parametrize("width", [0, -1, 1.5, True])
+def test_source_dimensions(width):
+    with pytest.raises(ValueError):
+        Source("synthetic", width, 100)

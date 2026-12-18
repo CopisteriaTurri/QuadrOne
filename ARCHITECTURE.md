@@ -36,3 +36,16 @@ Preparare una directory temporanea sulla destinazione, verificare entrambi i fil
 ## Decisioni e verifiche
 
 Consultare [ADR 001](docs/adr/001-motore.md), [ADR 002](docs/adr/002-stack.md) e [ADR 003](docs/adr/003-archivio.md). Aggiornare con misure riproducibili su entrambi i sistemi. Per ogni nuovo ADR descrivere contesto, stato, scelta, alternative e conseguenze.
+
+## Modello Q02
+
+`quadrone.core` espone dataclass frozen `Source`, `Transform`, `Canvas`,
+`Sides`, `PrintOptions` e `Recipe`, senza dipendenze esterne. `Source` identifica
+un asset con dimensioni intere dopo EXIF; non apre file. `Transform` conserva
+scala mm/pixel, origine sul foglio e angolo orario, senza zoom di navigazione.
+I cinque `Preset` producono mm anche in orientamento orizzontale. L'uscita ha
+300 PPI fissi. Le dimensioni devono essere finite e positive; spessore e
+abbondanza possono essere zero. `Sides.warnings` segnala abbondanza inferiore
+allo spessore senza impedire la revisione. Creare nuove ricette con
+`dataclasses.replace`. Serializzazione, regolazioni fotografiche, tinta dei
+bordi e geometria dei crocini restano alle rispettive issue successive.
