@@ -1,0 +1,26 @@
+# Colore e collaudo di stampa
+
+## Ingresso
+
+Rispettare il profilo incorporato. Assumere sRGB per RGB senza profilo e informare l'operatore. Segnalare profili corrotti o modalità ambigue evitando conversioni silenziose. Come proposta iniziale, comporre le trasparenze su bianco evitando aloni nei bordi ricampionati. Testare gradienti, primari, trasparenze e orientamento.
+
+## Contratto TIFF
+
+| Campo | Valore atteso |
+|---|---|
+| Compression | ZIP/Deflate senza perdita |
+| XResolution, YResolution, ResolutionUnit | 300, 300, pollici |
+| ImageWidth, ImageLength | Estremi del foglio secondo geometria.md |
+| BitsPerSample | 8 per campione |
+| RGB | SamplesPerPixel 3, PhotometricInterpretation RGB, ICC sRGB IEC61966-2.1 proposto |
+| BN | SamplesPerPixel 1, PhotometricInterpretation BlackIsZero, ICC grigio da validare |
+| ExtraSamples | Assenti |
+
+Decodificare il risultato con lettore indipendente, controllare tag, profilo coerente con i canali, righe finali e campioni noti. Un'immagine RGB a canali uguali fallisce il controllo BN. Tenere il file fuori dalla hot folder fino al completamento. CADlink gestisce la separazione CMYK.
+
+## Protocollo CADlink
+
+1. Recuperare un riferimento monocanale già stampato con successo oppure esportare da Photoshop una mira sintetica con le impostazioni abituali. Annotare localmente profilo, curva, tag e versione. I due esempi esaminati finora sono RGB.
+2. Preparare la stessa rampa 0–255 con campiture neutre, ombre, alte luci e linee fini. Produrre il TIFF QuadrOne e il riferimento alla stessa scala. Confrontare anche il caso RGB.
+3. Stampare su autorizzazione, sulla stessa tela con identiche impostazioni RIP, modalità supporto e scala 100%. Registrare condizioni di osservazione, eventuali dominanti e differenze rispetto al riferimento.
+4. Misurare separazione dei segni, continuità dei bordi e visibilità dopo la piega. Annotare scostamenti in mm, esito e correzioni. Se la stampa è indisponibile lasciare aperta la verifica fisica. Pubblicare solo risultati anonimi.
