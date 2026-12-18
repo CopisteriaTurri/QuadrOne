@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Controlli (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installare uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.21"
+      - name: Installare ambiente bloccato
+        run: uv sync --locked
+      - name: Controllare lint
+        run: uv run --locked ruff check .
+      - name: Controllare formato
+        run: uv run --locked ruff format --check .
+      - name: Eseguire test
+        run: uv run --locked pytest
