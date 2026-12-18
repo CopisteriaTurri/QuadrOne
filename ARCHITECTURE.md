@@ -1,0 +1,38 @@
+# Architettura prevista
+
+Il piano descrive il sistema da costruire. Q00 introduce il progetto Python. Q03 e Q04 verificano le scelte native prima di vincolarne la distribuzione.
+
+| Modulo previsto | Responsabilità | Dipendenze consentite |
+|---|---|---|
+| core | Dati immutabili del lavoro, unità fisiche, trasformazioni, validazione | Libreria standard |
+| imaging | Lettura orientata, campionamento, bordi e composizione per regione | core, color, adattatori immagini |
+| color | Conversioni ICC e grigio, descrizione dei canali | core, motore ICC |
+| export | Rendering a blocchi, TIFF, rilettura e validazione | imaging, color |
+| projects | Manifest, asset, revisioni e archivio | core, filesystem |
+| ai | Adattatori opzionali per CLI locale e generazione remota | core, processi o rete |
+| application | Coordinamento dei lavori, cancellazione e consegna | Moduli precedenti |
+| ui | Stato di vista, comandi e anteprime | application, core, Qt |
+
+## Contratti
+
+La ricetta contiene identificativo della sorgente, orientamento normalizzato, trasformazione foto, tela in mm, impostazioni dei lati, regolazioni e uscita. Lo zoom di navigazione e le preferenze di macchina restano esterni. Le operazioni producono nuove revisioni. Un comando di export congela la ricetta e conserva i riferimenti agli asset per tutta la durata del lavoro.
+
+Il renderer riceve ricetta, regione di uscita, scala e segnale di annullamento. Restituisce blocchi con origine, estensione, canali e profilo dichiarati. Coordina i campioni nello spazio globale, espande ogni richiesta per il supporto dei filtri e ritaglia solo il nucleo valido. L'anteprima usa lo stesso percorso a scala ridotta. La GUI scarta i risultati con revisione superata e aggiorna Qt sul thread grafico.
+
+Ordine previsto della pipeline
+
+1. Orientare una sola volta, interpretare il profilo e calcolare la copertura.
+2. Completare le zone richieste prima dell'upscale generativo o tradizionale. Conservare separatamente il risultato AI accettato.
+3. Campionare originale e bordi secondo la geometria finale. Applicare regolazioni e nitidezza prima dei segni.
+4. Comporre margine e crocini, convertire nell'uscita scelta, codificare e validare il TIFF.
+5. Archiviare la revisione e consentire la consegna esplicita. Un errore di rete deve indicare se il lavoro è già salvato.
+
+## Persistenza e guasti
+
+Proposta per Q40 e Q42. Un contenitore .qone include manifest JSON versionato, originale e asset accettati con digest. Validare limiti, percorsi e integrità prima dell'estrazione. Preferenze macchina, chiavi e hot folder restano esterne. Riapertura offline senza rigenerazioni.
+
+Preparare una directory temporanea sulla destinazione, verificare entrambi i file e pubblicare una revisione univoca solo quando completa. Verificare in Q45 le garanzie di rinomina sul NAS. Se insufficienti, usare un indicatore di completamento per lo storico. Nella hot folder verificare con il RIP come evitare che il watcher importi copie incomplete. In caso di esito incerto controllare la destinazione prima di riprovare.
+
+## Decisioni e verifiche
+
+Consultare [ADR 001](docs/adr/001-motore.md), [ADR 002](docs/adr/002-stack.md) e [ADR 003](docs/adr/003-archivio.md). Aggiornare con misure riproducibili su entrambi i sistemi. Per ogni nuovo ADR descrivere contesto, stato, scelta, alternative e conseguenze.
