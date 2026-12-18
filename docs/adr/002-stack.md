@@ -28,13 +28,20 @@ collaudo di installer o hardware fisico.
   LGPLv3/GPLv3 o licenza commerciale. Alcuni moduli Qt hanno licenze diverse;
   verificare moduli inclusi, avvisi, sorgenti e possibilità di sostituzione delle
   librerie secondo le licenze applicabili prima di distribuire.
-- [pyvips e pacchetto binario](https://libvips.github.io/pyvips/README.html):
-  verificare le licenze di libvips e di tutte le librerie native e codec inclusi
-  nello specifico artefatto per ciascun sistema, non solo il wrapper Python.
-- [Pillow](https://pillow.readthedocs.io/en/stable/about.html) e LittleCMS,
-  [NumPy](https://numpy.org/doc/stable/license.html) e
-  [tifffile](https://pypi.org/project/tifffile/2025.9.20/) richiedono la
-  verifica delle rispettive licenze e delle dipendenze binarie distribuite.
+- [pyvips](https://github.com/libvips/pyvips/blob/master/LICENSE.txt) è MIT:
+  conservare copyright e testo della licenza. [libvips](https://github.com/libvips/libvips)
+  è LGPL-2.1-or-later: distribuire avvisi e licenza, rendere disponibili i
+  sorgenti corrispondenti e consentire la sostituzione della libreria secondo
+  i termini applicabili. Il pacchetto binario include altre librerie e codec,
+  da inventariare per ogni piattaforma.
+- [LittleCMS](https://github.com/mm2/Little-CMS/blob/master/LICENSE) è MIT:
+  includere copyright e licenza. [Pillow](https://github.com/python-pillow/Pillow/blob/main/LICENSE)
+  usa HPND: conservare copyright e avvisi e rispettare le condizioni sui nomi.
+- [NumPy](https://github.com/numpy/numpy/blob/main/LICENSE.txt) e
+  [tifffile](https://github.com/cgohlke/tifffile/blob/master/LICENSE) sono
+  BSD-3-Clause: conservare copyright, condizioni e disclaimer nella
+  documentazione della distribuzione e non usare i nomi per promozione senza
+  permesso. Verificare anche le licenze dei componenti binari incorporati.
 
 Q74 farà l'inventario degli artefatti effettivi e degli obblighi; questa prova
 non costituisce approvazione legale né valida i codec facoltativi. Motore 3D,
