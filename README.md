@@ -5,9 +5,41 @@ Un programma per ottimizzare le immagini per la stampa di tele Canvas da intelai
 
 ## Stato del progetto
 
-Pianificazione iniziale. Il codice applicativo e gli installer sono previsti nelle prossime milestone.
+Scheletro Python disponibile. Le funzionalità applicative e gli installer sono previsti nelle prossime milestone.
 
 - [Piano e dipendenze delle issue](docs/piano.md)
 - [Istruzioni per una sessione pulita](AGENTS.md)
 - [Architettura e decisioni](ARCHITECTURE.md)
 - [Geometria](docs/geometria.md), [colore e collaudo](docs/colore.md), [interfaccia](docs/ui.md)
+
+## Sviluppo
+
+Base Q00: Python 3.13 (riferimento 3.13.5 in `.python-version`), layout
+`src/quadrone` e nessuna dipendenza applicativa. Qt e motore immagini saranno
+valutati in Q03 e Q04. La versione `0.0.0` identifica lo scheletro iniziale.
+
+Installare [uv](https://docs.astral.sh/uv/) e, da un checkout pulito, eseguire
+su Linux o PowerShell Windows:
+
+```sh
+uv sync --locked
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest
+```
+
+`uv sync --locked` crea `.venv` e installa le versioni esatte di `uv.lock`,
+compresi gli strumenti di sviluppo. Se Python manca, uv può scaricarlo.
+Il primo avvio richiede accesso all’indice Python e ai download di uv.
+Per applicare la formattazione usare `uv run --locked ruff format .`.
+Per aggiornare intenzionalmente le dipendenze modificare `pyproject.toml`,
+rigenerare con `uv lock` e verificare insieme manifest e lock.
+
+Il test importa il pacchetto da una directory temporanea, senza aggiungere
+`src` al percorso Python, e controlla che non venga caricato Qt.
+I controlli non richiedono display, immagini reali, servizi esterni o stampanti.
+La verifica iniziale è su Linux; l’esecuzione automatica anche su Windows
+è prevista in Q01.
+
+Se il filesystem non supporta i collegamenti usati dalla cache di uv,
+usare `uv sync --locked --link-mode copy`.

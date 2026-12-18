@@ -1,6 +1,6 @@
 # Architettura prevista
 
-Il piano descrive il sistema da costruire. Q00 introduce il progetto Python. Q03 e Q04 verificano le scelte native prima di vincolarne la distribuzione.
+Il piano descrive il sistema da costruire. Q00 introduce il progetto Python 3.13 nel layout `src/quadrone`, senza dipendenze applicative; `uv.lock` blocca gli strumenti di sviluppo. Q03 e Q04 verificano le scelte native prima di vincolarne la distribuzione.
 
 | Modulo previsto | Responsabilità | Dipendenze consentite |
 |---|---|---|
