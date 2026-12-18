@@ -38,8 +38,11 @@ rigenerare con `uv lock` e verificare insieme manifest e lock.
 Il test importa il pacchetto da una directory temporanea, senza aggiungere
 `src` al percorso Python, e controlla che non venga caricato Qt.
 I controlli non richiedono display, immagini reali, servizi esterni o stampanti.
-La verifica iniziale è su Linux; l’esecuzione automatica anche su Windows
-è prevista in Q01.
+Il workflow `.github/workflows/ci.yml` esegue questi stessi comandi su ogni
+push e pull request, su `ubuntu-latest` e `windows-latest`, con permesso di
+sola lettura dei contenuti. Ogni sistema ha un risultato distinto; un errore
+fa fallire il relativo job senza interrompere la verifica dell’altro sistema.
+La versione Python segue `.python-version`; uv è fissato nel workflow.
 
 Se il filesystem non supporta i collegamenti usati dalla cache di uv,
 usare `uv sync --locked --link-mode copy`.
