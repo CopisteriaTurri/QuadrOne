@@ -12,9 +12,26 @@ from PIL import Image
 
 from quadrone.color import to_gray, to_srgb
 from quadrone.core import Canvas, Transform
-from quadrone.core.geometry import geometry
-from quadrone.export import write_tiff
+from quadrone.core.geometry import geometry, mm_to_px
+from quadrone.export import _MAX_EXPORT_PIXELS, write_tiff
 from quadrone.imaging.render import render
+
+
+def memory_limit():
+    try:
+        return Path("/sys/fs/cgroup/memory.max").read_text().strip()
+    except OSError:
+        return "indisponibile"
+
+
+def probe_geometry(mm):
+    if any(not 80 < value <= 1580 for value in mm):
+        raise ValueError("Dimensioni finite maggiori di 80 mm, massimo 1580 mm")
+    layout = geometry(Canvas(mm[0] - 80, mm[1] - 80))
+    size = (mm_to_px(layout.sheet.width), mm_to_px(layout.sheet.height))
+    if size[0] * size[1] > _MAX_EXPORT_PIXELS:
+        raise ValueError("Dimensioni oltre il formato massimo Q24")
+    return layout, size
 
 
 def main():
@@ -22,9 +39,10 @@ def main():
     parser.add_argument("--mode", choices=("RGB", "BN"), required=True)
     parser.add_argument("--mm", nargs=2, type=float, default=(1080, 1580))
     args = parser.parse_args()
-    if any(not 80 < value <= 1580 for value in args.mm):
-        parser.error("Dimensioni finite maggiori di 80 mm, massimo 1580 mm")
-    size = tuple(round(value * 300 / 25.4) for value in args.mm)
+    try:
+        layout, size = probe_geometry(args.mm)
+    except ValueError as exc:
+        parser.error(str(exc))
     start = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="quadrone-q24-") as folder:
         image = Image.new("RGB", size)
@@ -41,7 +59,7 @@ def main():
         rendered = render(
             image,
             Transform(25.4 / 300, 0, 0, 0),
-            geometry(Canvas(args.mm[0] - 80, args.mm[1] - 80)),
+            layout,
         )
         image.close()
         image = rendered
@@ -92,9 +110,7 @@ def main():
                     resource.RUSAGE_CHILDREN
                 ).ru_maxrss
                 / 1024,
-                "cgroup_memory_max": Path("/sys/fs/cgroup/memory.max")
-                .read_text()
-                .strip(),
+                "cgroup_memory_max": memory_limit(),
             },
             indent=2,
         )

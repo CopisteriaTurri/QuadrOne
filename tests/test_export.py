@@ -154,3 +154,15 @@ def test_large_tiff_validation_is_isolated(tmp_path, monkeypatch):
         validate_tiff(path, size=image.size, mode="RGB", profile=b"wrong")
     with pytest.raises(TiffValidationError, match="massimo"):
         validate_tiff(path, size=(20000, 20000), mode="RGB", profile=b"wrong")
+
+
+def test_large_validator_ignores_current_directory(tmp_path, monkeypatch):
+    image, _ = to_srgb(Image.new("RGB", (7, 5)))
+    # Un package omonimo nella directory corrente non deve essere importato.
+    package = tmp_path / "quadrone"
+    package.mkdir()
+    (package / "__init__.py").write_text("raise RuntimeError('shadow package')")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 10)
+    write_tiff(image, tmp_path / "isolated.tif")
+    image.close()

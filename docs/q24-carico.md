@@ -49,3 +49,13 @@ validazione ora usa un processo isolato con limite esplicito, vincolato
 alle dimensioni attese e al massimo Q24, senza cambiare la soglia globale
 del processo applicativo. Restano necessari i collaudi CADlink, NAS e fisici
 previsti da docs/colore.md; nessuna stampa o consegna è eseguita dalla prova.
+
+Il benchmark calcola il raster dagli estremi del foglio con `mm_to_px`,
+come il renderer, e rifiuta l'area oltre il massimo Q24 prima di allocare
+la sorgente. Se il file cgroup non è leggibile, il JSON conserva tutte le
+misure e indica `indisponibile`. Il validatore isolato usa Python `-I`,
+escludendo la directory corrente e `PYTHONPATH` dalla risoluzione dei moduli.
+
+Dopo le correzioni di review, ripetizione completa: RGB 5,024 s e
+2766,86 MiB; BN 7,715 s e 2768,74 MiB. Entrambi exit 0, stesse dimensioni
+TIFF e temporanei della tabella, cgroup sempre 8 GiB.

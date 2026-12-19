@@ -37,6 +37,7 @@ def validate_tiff(
         process = subprocess.run(
             [
                 sys.executable,
+                "-I",
                 "-m",
                 "quadrone.export._validate",
                 os.fspath(path),
