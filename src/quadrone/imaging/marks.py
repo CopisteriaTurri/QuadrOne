@@ -56,7 +56,8 @@ def draw_marks(
     if mode == "custom":
         values = (color,) if type(color) is int else color
         if (
-            not isinstance(values, tuple)
+            (image.mode == "L" and type(color) is not int)
+            or not isinstance(values, tuple)
             or len(values) != (1 if image.mode == "L" else 3)
             or any(type(v) is not int or not 0 <= v <= 255 for v in values)
         ):
