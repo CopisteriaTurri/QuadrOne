@@ -39,7 +39,7 @@ class Preview(QWidget):
         painter.setBrush(QColor("#dda06b"))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawEllipse(area.center(), width // 4, width // 4)
-        painter.setPen(QColor("#f2f3f5"))
+        painter.setPen(QColor("#181a1d"))
         painter.drawText(
             area, Qt.AlignmentFlag.AlignCenter, "STUDIO 01\nCampione sintetico"
         )
@@ -47,6 +47,12 @@ class Preview(QWidget):
             painter.setPen(QColor("#67d6ce"))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(area.adjusted(20, 20, -20, -20))
+        if self.mode == 2:
+            painter.setPen(QColor("#181a1d"))
+            for x in (area.left(), area.right()):
+                for y in (area.top(), area.bottom()):
+                    painter.drawLine(x - 12, y, x + 12, y)
+                    painter.drawLine(x, y - 12, x, y + 12)
         painter.end()
 
 
@@ -173,8 +179,11 @@ def main():
             assert dock.isHidden()
             dock.toggleViewAction().trigger()
             assert not dock.isHidden()
+        window.tabs.setFocus()
+        before = app.focusWidget()
         QTest.keyClick(window.tabs, Qt.Key.Key_Tab)
         assert app.focusWidget() is not None
+        assert app.focusWidget() is not before
         print(
             f"PASS: viste, pannelli, focus; scala {os.getenv('QT_SCALE_FACTOR', '1')}"
         )
