@@ -60,3 +60,29 @@ comandi, misure Linux e limiti del benchmark sintetico libvips.
 
 Il [prototipo desktop Q05](docs/q05-desktop.md) si avvia con
 `uv run --locked --group q03 python scripts/q05_desktop.py`.
+
+## Attivare Black prima dei commit
+
+Con Git e uv disponibili nel terminale, esegui dalla radice del clone su
+Linux o in PowerShell su Windows:
+
+```sh
+git config --local core.hooksPath .githooks
+git hook run pre-commit
+```
+
+La prima istruzione imposta la cartella degli hook per questo clone e i suoi
+worktree. Se usi già altri hook, integrali prima di cambiare percorso.
+Il branch attivo deve contenere `.githooks/pre-commit` e
+`scripts/black_pre_commit.py`. La seconda istruzione prova l'hook sui file
+già aggiunti con `git add`. Al primo avvio uv scarica Black 26.1.0 in un
+ambiente separato. Non serve installare Black globalmente.
+
+A ogni commit Black controlla la versione dei file `.py` e `.pyi` preparata
+per il commit. Se serve una correzione, l'hook interrompe il commit e
+formatta i file che coincidono con la versione preparata. Controlla le
+differenze con `git diff`, ripeti `git add` sui file corretti e ritenta il
+commit. Se hai preparato solo parte di un file, l'hook lo lascia intatto.
+Correggilo e seleziona le modifiche con `git add -p`.
+
+La CI continua a verificare il formato con Ruff.

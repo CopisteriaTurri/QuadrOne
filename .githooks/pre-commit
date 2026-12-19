@@ -1,0 +1,2 @@
+#!/bin/sh
+exec uv run --no-project --with black==26.1.0 python scripts/black_pre_commit.py
