@@ -57,3 +57,6 @@ sistemi. Risultati e limiti sono descritti nell'[ADR 002](docs/adr/002-stack.md)
 
 La [prova Q04 della pipeline a blocchi](docs/q04-pipeline.md) documenta
 comandi, misure Linux e limiti del benchmark sintetico libvips.
+
+Il [prototipo desktop Q05](docs/q05-desktop.md) si avvia con
+`uv run --locked --group q03 python scripts/q05_desktop.py`.
