@@ -40,3 +40,14 @@ assi ruotati della sorgente per mantenere la copertura. La riserva è simmetrica
 le coordinate sorgente sono continue fra 0 e dimensione, con centri a n+0,5.
 La rotazione positiva è oraria nel sistema con y verso il basso. Lo zoom della
 vista resta esterno. Questa API non campiona immagini né genera bordi.
+
+## API Q13
+
+`quadrone.core.quality.quality(Transform)` restituisce `Quality` immutabile:
+`effective_ppi = 25,4/s` e `enlargement = 300s/25,4`, dove s è la scala
+fisica in mm per pixel della sorgente già orientata. Un fattore inferiore a
+1 indica riduzione. Traslazione e rotazione a scala invariata non cambiano
+la qualità. Raddoppiare lo zoom della foto dimezza i PPI; lo zoom della vista
+e i metadati DPI non entrano nell'API. Per 1024² su 400×600 mm con Riempi
+senza riserva si ottengono 43,35 PPI e 6,92×. Non si valuta qui la qualità
+percettiva né l'effetto di interpolazione o generazione AI.
