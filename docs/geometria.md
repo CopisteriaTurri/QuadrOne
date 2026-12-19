@@ -28,3 +28,15 @@ per differenza. Una sicurezza senza area viene omessa (`None`) con avviso.
 Abbondanza insufficiente resta un avviso: i fianchi possono uscire dal foglio;
 per tali coordinate negative si estende la stessa regola `floor(v + 0,5)`.
 L'API non disegna crocini e non esegue stampa o campionamento.
+
+## API Q12
+
+`quadrone.core.transform.fill(Source, front, rotation_deg=0, reserve_mm=3,
+zoom=1, offset_x_mm=0, offset_y_mm=0)` calcola la scala minima sui quattro
+vertici del fronte esteso. Lo zoom relativo deve essere almeno 1. Gli offset
+in mm negli assi foglio spostano il centro della foto e vengono limitati negli
+assi ruotati della sorgente per mantenere la copertura. La riserva è simmetrica.
+`to_sheet` e `to_source` applicano trasformazione e inversa senza rasterizzare;
+le coordinate sorgente sono continue fra 0 e dimensione, con centri a n+0,5.
+La rotazione positiva è oraria nel sistema con y verso il basso. Lo zoom della
+vista resta esterno. Questa API non campiona immagini né genera bordi.
