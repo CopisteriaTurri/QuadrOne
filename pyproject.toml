@@ -16,7 +16,7 @@ dev = ["pytest==9.0.3", "ruff==0.14.10"]
 q03 = [
     "numpy==2.3.3",
     "pillow==13.0.0",
-    "pyside6-essentials==6.9.3",
+    "pyside6-essentials==6.12.1",
     "pyvips[binary]==3.2.0",
     "tifffile==2025.9.20",
 ]
