@@ -77,3 +77,39 @@ def test_supporto_variabile_con_rotazione():
             compose_coordinates(transform, (10, 10), front, *point, reserve_mm=0)
             == expected
         )
+
+
+@pytest.mark.parametrize(
+    ("transform", "front", "point", "side", "axis"),
+    [
+        (Transform(1, -8, 0, 0), Rect(0, 0, 2, 10), (3, 5), "right", 0),
+        (Transform(1, 0, -8, 0), Rect(0, 0, 10, 2), (5, 3), "bottom", 1),
+        (Transform(1, 0, -8, 90), Rect(-2, 0, 0, 2), (-1, 3), "bottom", 0),
+        (Transform(1, 10, 0, 90), Rect(0, 0, 10, 10), (-1, 5), "left", 1),
+    ],
+)
+def test_estensione_confine_semiaperto(transform, front, point, side, axis):
+    result = compose_coordinates(
+        transform, (10, 10), front, *point, reserve_mm=0, sides={side: Border("extend")}
+    )
+    assert 0 <= result[axis] < 10
+    assert result[axis] == pytest.approx(10)
+
+
+@pytest.mark.parametrize(
+    ("transform", "front", "point", "side"),
+    [
+        (Transform(1, -8.001, 0, 0), Rect(0, 0, 2, 10), (3, 5), "right"),
+        (Transform(1, 0, -8.001, 0), Rect(0, 0, 10, 2), (5, 3), "bottom"),
+    ],
+)
+def test_estensione_non_nasconde_lacune(transform, front, point, side):
+    with pytest.raises(ValueError, match="supporto"):
+        compose_coordinates(
+            transform,
+            (10, 10),
+            front,
+            *point,
+            reserve_mm=0,
+            sides={side: Border("extend")},
+        )

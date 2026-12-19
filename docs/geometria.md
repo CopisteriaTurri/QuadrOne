@@ -95,3 +95,11 @@ può presentare un salto, poiché lo specchio usa la riserva fissa e non il
 confine variabile della sorgente. Nessuna sfumatura è applicata. Le coordinate
 sono continue e non rappresentano ancora un renderer, un filtro Lanczos o una
 verifica di stampa; queste integrazioni restano alle issue successive.
+
+L'estensione calcola l'inversa senza perdita di precisione nelle operazioni
+aritmetiche sui coefficienti della trasformazione e verifica il dominio
+sorgente prima dell'arrotondamento finale. Se un valore interno arrotonda al
+limite superiore, viene riportato al float interno più vicino; una lacuna
+reale resta un errore. I coefficienti trigonometrici sono floating point, con valori esatti per
+rotazioni cardinali. Sul bordo escluso si usa il limite dal fronte interno. Il calcolo puntuale esatto ha un costo da valutare
+nell'integrazione con il renderer a blocchi.
