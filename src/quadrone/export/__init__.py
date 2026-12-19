@@ -1,12 +1,18 @@
 """Scrittura TIFF ZIP con pubblicazione atomica locale."""
 
 import os
+import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageCms
+
+
+# 1080 × 1580 mm a 300 PPI, anche in orizzontale.
+_MAX_EXPORT_PIXELS = 12_756 * 18_661
 
 
 class ExportCancelled(Exception):
@@ -23,6 +29,28 @@ def validate_tiff(
     """Riapre e decodifica il TIFF verificando il contratto di uscita."""
     if mode not in {"RGB", "L"}:
         raise ValueError("Modalità attesa RGB o L")
+    pixels = size[0] * size[1]
+    if Image.MAX_IMAGE_PIXELS is not None and pixels > Image.MAX_IMAGE_PIXELS:
+        # Il limite di Pillow è globale: isolare la deroga per il solo
+        # TIFF atteso, senza coinvolgere importazioni concorrenti.
+        if min(size) <= 0 or pixels > _MAX_EXPORT_PIXELS:
+            raise TiffValidationError("Dimensioni oltre il formato massimo")
+        process = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "quadrone.export._validate",
+                os.fspath(path),
+                str(size[0]),
+                str(size[1]),
+                mode,
+            ],
+            input=profile,
+            stderr=subprocess.PIPE,
+        )
+        if process.returncode:
+            raise TiffValidationError("TIFF non conforme o non decodificabile")
+        return
     try:
         with Image.open(path) as result:
             if result.format != "TIFF":
@@ -52,7 +80,13 @@ def validate_tiff(
             result.load()
     except TiffValidationError:
         raise
-    except (OSError, ValueError, SyntaxError, EOFError) as exc:
+    except (
+        OSError,
+        ValueError,
+        SyntaxError,
+        EOFError,
+        Image.DecompressionBombError,
+    ) as exc:
         raise TiffValidationError(
             "TIFF corrotto, troncato o non decodificabile"
         ) from exc

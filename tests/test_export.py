@@ -140,3 +140,17 @@ def test_validation_rejects_truncated_strip_with_intact_tags(tmp_path):
         assert result.tag_v2[259] in (8, 32946)
     with pytest.raises(TiffValidationError, match="decodificabile"):
         validate_tiff(path, size=image.size, mode="RGB", profile=profile)
+
+
+def test_large_tiff_validation_is_isolated(tmp_path, monkeypatch):
+    from quadrone.export import TiffValidationError, validate_tiff
+
+    image, _ = to_srgb(Image.new("RGB", (7, 5)))
+    path = tmp_path / "large.tif"
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 10)
+    write_tiff(image, path)
+    assert Image.MAX_IMAGE_PIXELS == 10
+    with pytest.raises(TiffValidationError, match="non conforme"):
+        validate_tiff(path, size=image.size, mode="RGB", profile=b"wrong")
+    with pytest.raises(TiffValidationError, match="massimo"):
+        validate_tiff(path, size=(20000, 20000), mode="RGB", profile=b"wrong")
