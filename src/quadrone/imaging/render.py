@@ -127,7 +127,10 @@ def render_blocks(image, transform, geometry, *, block_rows=256, **kwargs):
         raise ValueError("Altezza blocco intera positiva richiesta")
     height = mm_to_px(geometry.sheet.height)
     for y in range(0, height, block_rows):
-        with render(
+        block = render(
             image, transform, geometry, _rows=(y, min(height, y + block_rows)), **kwargs
-        ) as block:
+        )
+        try:
             yield block
+        finally:
+            block.close()

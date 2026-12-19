@@ -70,6 +70,7 @@ def draw_marks(
     result = image if _in_place else image.copy()
     pixels = result.load()
     source = image.load()
+    originals = {}
     factor = 300 / 25.4
     half = width_pt * 300 / 72 / 2
     for seg in segments(geometry, distance_mm=distance_mm):
@@ -96,7 +97,7 @@ def draw_marks(
             luminance = sum(
                 (
                     p
-                    if isinstance(p := source[x, y], int)
+                    if isinstance(p := originals.get((x, y), source[x, y]), int)
                     else 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]
                 )
                 * a
@@ -106,7 +107,7 @@ def draw_marks(
         else:
             ink = color if mode == "custom" else 255 if mode == "white" else 0
         for x, y, coverage in samples:
-            old = source[x, y]
+            old = originals.setdefault((x, y), source[x, y])
             target = ink if image.mode == "L" or isinstance(ink, tuple) else (ink,) * 3
             if image.mode == "L":
                 pixels[x, y] = round(old * (1 - coverage) + target * coverage)

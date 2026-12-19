@@ -126,3 +126,12 @@ La review ha aggiunto l'allineamento TIFF su parola dell'IFD e di ogni valore
 esterno: rispetto alle dimensioni misurate sopra il file può contenere un byte
 di padding prima dell'IFD (e padding fra valori esterni di lunghezza dispari).
 I pixel e la compressione delle strisce restano identici.
+
+La probe separa `seconds_generate_synthetic` da
+`seconds_render_convert_write_validate_publish`: il secondo intervallo include
+rendering e conversione ICC in entrambi i percorsi. Le misure storiche sopra
+restano totali; non sono state ripetute dopo questa correzione.
+L’API `export_sheet` espone sempre `ExportCancelled` per l’annullamento,
+anche durante il rendering. I generatori chiudono esplicitamente i buffer
+quando avanzano o vengono chiusi. Un errore di finalizzazione impedisce
+la pubblicazione e non maschera un errore precedente di produzione.

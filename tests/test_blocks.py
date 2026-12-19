@@ -40,8 +40,11 @@ def test_blocks_equal_reference(tmp_path, angle, mode):
         def blocks():
             for block in render_blocks(image, t, g, marks=angle == 0, reserve_mm=0):
                 if mode == "L":
-                    with to_gray(block) as gray:
+                    gray = to_gray(block)
+                    try:
                         yield gray
+                    finally:
+                        gray.close()
                 else:
                     yield block
 
@@ -220,3 +223,48 @@ def test_tiff_directory_and_external_values_are_word_aligned(tmp_path):
                 assert value % 2 == 0
         with Image.open(destination) as actual:
             assert actual.tobytes() == image.tobytes()
+
+
+def test_overlapping_marks_preserve_original_samples():
+    from quadrone.imaging.marks import draw_marks
+
+    g = geometry(Canvas(0.1, 3))
+    size = tuple(mm_to_px(v) for v in (g.sheet.width, g.sheet.height))
+    with Image.new("RGB", size, "white") as image:
+        expected = draw_marks(image, g)
+        actual = draw_marks(image, g, _in_place=True)
+        assert actual.getpixel((472, 2)) == (148, 148, 148)
+        assert actual.tobytes() == expected.tobytes()
+        expected.close()
+
+
+def test_close_failure_preserves_error_and_destination(tmp_path):
+    class Broken:
+        def __iter__(self):
+            raise ValueError("iterazione")
+
+        def close(self):
+            raise RuntimeError("chiusura")
+
+    output = tmp_path / "sintetico.tif"
+    output.write_bytes(b"precedente")
+    with pytest.raises(ValueError, match="iterazione"):
+        write_blocks(
+            Broken(), output, size=(1, 1), mode="L", profile=provisional_gray_profile()
+        )
+    assert output.read_bytes() == b"precedente"
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_render_blocks_closes_retained_buffers():
+    g = geometry(Canvas(2, 3))
+    size = tuple(mm_to_px(v) for v in (g.sheet.width, g.sheet.height))
+    with Image.new("RGB", size) as source:
+        blocks = render_blocks(source, Transform(25.4 / 300), g)
+        first = next(blocks)
+        second = next(blocks)
+        with pytest.raises(ValueError):
+            first.getpixel((0, 0))
+        blocks.close()
+        with pytest.raises(ValueError):
+            second.getpixel((0, 0))

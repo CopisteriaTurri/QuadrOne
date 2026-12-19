@@ -2,6 +2,7 @@
 
 import os
 import struct
+import sys
 import tempfile
 import zlib
 from io import BytesIO
@@ -106,17 +107,28 @@ def write_blocks(blocks, destination, *, size, mode, profile, cancelled=None):
             stream.write(struct.pack("<I", start))
             stream.flush()
             os.fsync(stream.fileno())
+        close = getattr(blocks, "close", None)
+        blocks = ()
+        if close:
+            close()
         validate_blocks(
             temporary, size=size, mode=mode, profile=profile, cancelled=cancelled
         )
         _check(cancelled)
         os.replace(temporary, path)
     finally:
-        close = getattr(blocks, "close", None)
-        if close:
-            close()
-        if os.path.exists(temporary):
-            os.unlink(temporary)
+        active_error = sys.exc_info()[0] is not None
+        try:
+            close = getattr(blocks, "close", None)
+            if close:
+                try:
+                    close()
+                except BaseException:
+                    if not active_error:
+                        raise
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
 
 
 def validate_blocks(path, *, size, mode, profile, cancelled=None):
@@ -197,22 +209,33 @@ def export_sheet(
     """
     from quadrone.color import provisional_gray_profile, to_gray
     from quadrone.core.geometry import mm_to_px
-    from quadrone.imaging.render import render_blocks
+    from quadrone.imaging.render import RenderCancelled, render_blocks
 
     def blocks():
-        for block in render_blocks(
-            image,
-            transform,
-            geometry,
-            progress=progress,
-            cancelled=cancelled,
-            **render_options,
-        ):
-            if gray:
-                with to_gray(block) as converted:
-                    yield converted
-            else:
-                yield block
+        from contextlib import closing
+
+        with closing(
+            render_blocks(
+                image,
+                transform,
+                geometry,
+                progress=progress,
+                cancelled=cancelled,
+                **render_options,
+            )
+        ) as rendered:
+            try:
+                for block in rendered:
+                    if gray:
+                        converted = to_gray(block)
+                        try:
+                            yield converted
+                        finally:
+                            converted.close()
+                    else:
+                        yield block
+            except RenderCancelled as exc:
+                raise ExportCancelled() from exc
 
     write_blocks(
         blocks(),

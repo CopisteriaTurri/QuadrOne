@@ -75,6 +75,7 @@ def main():
 
         observer = threading.Thread(target=monitor)
         observer.start()
+        prepared = time.perf_counter()
         try:
             if args.reference:
                 rendered = render(image, Transform(25.4 / 300), layout)
@@ -84,10 +85,8 @@ def main():
                     gray = to_gray(image)
                     image.close()
                     image = gray
-                prepared = time.perf_counter()
                 write_tiff(image, destination)
             else:
-                prepared = time.perf_counter()
                 export_sheet(
                     image,
                     Transform(25.4 / 300),
@@ -109,8 +108,8 @@ def main():
                 "mode": args.mode,
                 "mm": args.mm,
                 "px": size,
-                "seconds_prepare": prepared - start,
-                "seconds_write_validate_publish": exported - prepared,
+                "seconds_generate_synthetic": prepared - start,
+                "seconds_render_convert_write_validate_publish": exported - prepared,
                 "seconds_total_cleanup": time.perf_counter() - start,
                 "peak_rss_mib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
                 / 1024,
