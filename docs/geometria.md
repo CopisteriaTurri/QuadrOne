@@ -18,3 +18,13 @@ Per coordinate fisiche non negative arrotondare con floor(mm×300/25,4 + 0,5). C
 Sia s la scala uniforme in mm per pixel originale dopo EXIF. PPI effettivi = 25,4/s. Fattore di ingrandimento = 300s/25,4. Senza rotazione, per sorgente w×h e riserva r simmetrica, la scala minima di Riempi è max((W+2r)/w, (H+2r)/h). Con rotazione trasformare inversamente i quattro vertici del rettangolo esteso e vincolare scala e traslazione alla copertura. Mantenere separato lo zoom della vista.
 
 In modalità specchio riflettere oltre la linea a r=3 mm dal fronte. In automatico proseguire finché esiste sorgente valida. Specificare in Q16 il comportamento di giunzione quando cambia il supporto per riga. Verificare le combinazioni ai quattro angoli su griglia numerata. In Mantieni tutto usare la scala che contiene la foto e calcolare la maschera delle lacune.
+
+## API Q11
+
+`quadrone.core.geometry.geometry(Canvas, Sides, margin_mm=10)` restituisce
+rettangoli immutabili in mm per foglio, fronte, fianchi, grafica e sicurezza.
+`Rect.raster()` arrotonda gli estremi assoluti a 300 PPI e ricava le dimensioni
+per differenza. Una sicurezza senza area viene omessa (`None`) con avviso.
+Abbondanza insufficiente resta un avviso: i fianchi possono uscire dal foglio;
+per tali coordinate negative si estende la stessa regola `floor(v + 0,5)`.
+L'API non disegna crocini e non esegue stampa o campionamento.
