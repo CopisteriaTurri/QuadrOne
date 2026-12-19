@@ -103,3 +103,17 @@ limite superiore, viene riportato al float interno più vicino; una lacuna
 reale resta un errore. I coefficienti trigonometrici sono floating point, con valori esatti per
 rotazioni cardinali. Sul bordo escluso si usa il limite dal fronte interno. Il calcolo puntuale esatto ha un costo da valutare
 nell'integrazione con il renderer a blocchi.
+
+## API Q17
+
+`quadrone.imaging.marks.segments(geometry, distance_mm=10)` restituisce otto
+segmenti in mm con estremi sulle rette del fronte, dal foglio alla distanza
+indicata. `draw_marks` disegna su una copia del foglio Pillow RGB o L a 300 PPI,
+con terminazioni piatte e copertura frazionaria dei pixel per lo spessore in
+punti (0,5 pt predefiniti). I colori sono nero, bianco, tinta nei canali del
+foglio o automatico: quest'ultimo sceglie nero o bianco in base alla luminanza
+media lungo ogni segmento, incluso il margine. Non garantisce contrasto locale
+su sfondi misti. Il foglio deve avere dimensioni raster coerenti con la
+geometria; il disegno opera in memoria e non è ancora integrato nel renderer a
+blocchi. [Confronto sintetico](q17/confronto.png): prima a sinistra, dopo a
+destra. Restano da verificare stampa fisica, piegatura e gestione ICC.
