@@ -6,6 +6,8 @@ from pathlib import Path
 
 from PIL import Image, ImageCms, ImageOps
 
+from quadrone.color import ColorError, to_srgb
+
 
 class ImageReadError(ValueError):
     """Sorgente non decodificabile o interpretazione ambigua."""
@@ -13,7 +15,7 @@ class ImageReadError(ValueError):
 
 @dataclass(frozen=True)
 class OpenedImage:
-    """Pixel orientati e indipendenti dal file; ICC originale senza conversione."""
+    """Pixel orientati e indipendenti dal file; ICC originale nel campo dedicato."""
 
     image: Image.Image
     original_size: tuple[int, int]
@@ -21,11 +23,12 @@ class OpenedImage:
     warnings: tuple[str, ...]
 
 
-def open_image(path: str | Path) -> OpenedImage:
+def open_image(path: str | Path, *, working_srgb: bool = False) -> OpenedImage:
     """Aprire JPEG, PNG o TIFF, applicare EXIF e comporre alfa su bianco.
 
     Accetta RGB, grigio e palette. Rifiuta immagini multiframe e modalità
-    ambigue: le conversioni colore e i TIFF ad alta profondità sono fuori Q10.
+    ambigue e TIFF ad alta profondità. Con working_srgb converte prima di
+    comporre alfa; il profilo dei pixel è in image.info["icc_profile"].
     """
     try:
         with Image.open(path) as source:
@@ -74,6 +77,23 @@ def open_image(path: str | Path) -> OpenedImage:
                 raise ImageReadError("Orientamento EXIF non valido")
             source.load()
             oriented = ImageOps.exif_transpose(source)
+            if working_srgb:
+                if oriented.mode == "P":
+                    oriented = oriented.convert(
+                        "RGBA" if "transparency" in source.info else "RGB"
+                    )
+                if "transparency" in source.info and oriented.mode in {"RGB", "L"}:
+                    alpha = oriented.convert("RGBA").getchannel("A")
+                    oriented.putalpha(alpha)
+                if profile is not None:
+                    oriented.info["icc_profile"] = profile
+                else:
+                    oriented.info.pop("icc_profile", None)
+                try:
+                    oriented, color_warnings = to_srgb(oriented)
+                except ColorError as exc:
+                    raise ImageReadError(str(exc)) from exc
+                warnings = list(color_warnings)
             if oriented.mode in {"RGBA", "LA"} or "transparency" in source.info:
                 rgba = oriented.convert("RGBA")
                 white = Image.new("RGBA", rgba.size, "white")
@@ -86,7 +106,9 @@ def open_image(path: str | Path) -> OpenedImage:
                     oriented.convert("RGB") if oriented.mode == "P" else oriented.copy()
                 )
             image.info.clear()
-            if profile is not None:
+            if working_srgb:
+                image.info["icc_profile"] = oriented.info["icc_profile"]
+            elif profile is not None:
                 image.info["icc_profile"] = profile
             return OpenedImage(image, original_size, profile, tuple(warnings))
     except ImageReadError:
