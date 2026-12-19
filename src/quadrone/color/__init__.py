@@ -73,16 +73,36 @@ def to_srgb(image: Image.Image) -> tuple[Image.Image, tuple[str, ...]]:
 
 def provisional_gray_profile() -> bytes:
     """Profilo grigio provvisorio con curva tonale sRGB, non validato in stampa."""
-    from struct import unpack_from
+    from struct import pack, pack_into, unpack_from
 
     data = bytearray(_SRGB_BYTES)
     data[16:20] = b"GRAY"
+    description = "QuadrOne grigio provvisorio - curva sRGB".encode("utf-16-be")
+    description_tag = (
+        b"mluc"
+        + bytes(4)
+        + pack(">II", 1, 12)
+        + b"itIT"
+        + pack(">II", len(description), 28)
+        + description
+    )
+    while len(data) % 4:
+        data.append(0)
+    description_offset = len(data)
+    data.extend(description_tag)
+    pack_into(">I", data, 0, len(data))
+    curve_found = description_found = False
     for index in range(unpack_from(">I", data, 128)[0]):
         offset = 132 + index * 12
         if data[offset : offset + 4] == b"rTRC":
             data[offset : offset + 4] = b"kTRC"
-            return bytes(data)
-    raise ColorError("Curva tonale sRGB non disponibile")
+            curve_found = True
+        elif data[offset : offset + 4] == b"desc":
+            pack_into(">II", data, offset + 4, description_offset, len(description_tag))
+            description_found = True
+    if not curve_found or not description_found:
+        raise ColorError("Profilo sRGB privo dei tag richiesti")
+    return bytes(data)
 
 
 def to_gray(image: Image.Image, profile: bytes | None = None) -> Image.Image:

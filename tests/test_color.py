@@ -120,11 +120,23 @@ def test_gray_ramp_and_profile_roundtrip(tmp_path):
     assert values == sorted(values)
     assert values[0] == 0 and values[-1] == 255
     assert result.info["icc_profile"] == provisional_gray_profile()
+    from io import BytesIO
+
+    description = ImageCms.getProfileDescription(
+        ImageCms.ImageCmsProfile(BytesIO(result.info["icc_profile"]))
+    )
+    assert description.strip() == "QuadrOne grigio provvisorio - curva sRGB"
     path = tmp_path / "grigio.tif"
     result.save(path, icc_profile=result.info["icc_profile"])
     with Image.open(path) as saved:
         assert saved.mode == "L"
         assert saved.info["icc_profile"] == result.info["icc_profile"]
+        assert (
+            ImageCms.getProfileDescription(
+                ImageCms.ImageCmsProfile(BytesIO(saved.info["icc_profile"]))
+            ).strip()
+            == description.strip()
+        )
         assert list(saved.get_flattened_data()) == values
     assert (
         list(to_gray(working, provisional_gray_profile()).get_flattened_data())
