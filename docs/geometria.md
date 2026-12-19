@@ -64,3 +64,16 @@ più larghi del fronte e combina entrambi gli assi agli angoli. Le coordinate
 sono continue: filtro, composizione automatica e scelta per lato restano Q16.
 I test usano centri di caselle numerate sintetiche e recupero su due lati;
 non costituiscono una verifica del renderer né della stampa fisica.
+
+## API Q15
+
+`quadrone.imaging.edges.extend_edges(front, padding, tints=None)` estende un
+fronte Pillow già campionato RGB o L a 8 bit. `padding` contiene pixel interi
+non negativi nell'ordine sinistra, alto, destra, basso. Ripete il pixel valido
+più vicino; ogni riga laterale conserva il proprio colore. Le tinte opzionali
+usano chiavi `left`, `top`, `right`, `bottom` e valori nei canali del fronte,
+senza conversioni ICC. Alto e basso possiedono gli angoli; in assenza di tinta
+ripetono la riga già estesa lateralmente. Il fronte resta identico e indipendente.
+I test confrontano ogni pixel di gradienti sintetici e le quattro tinte.
+Composizione automatica, trasformazione e rendering a blocchi restano a Q16
+e alle issue successive; questa API lavora in memoria sul raster del fronte.
