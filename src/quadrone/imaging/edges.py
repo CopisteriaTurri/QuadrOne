@@ -1,5 +1,7 @@
 """Estensione raster di un fronte già campionato, senza conversioni colore."""
 
+from copy import deepcopy
+
 from PIL import Image
 
 
@@ -13,7 +15,7 @@ def extend_edges(
 
     Supporta L e RGB a 8 bit. Gli angoli appartengono ad alto/basso.
     Senza tinta ripete il pixel valido più vicino, anche agli angoli.
-    Restituisce pixel indipendenti; conserva i metadati del fronte.
+    Restituisce pixel indipendenti e una copia indipendente dei metadati.
     """
     if front.mode not in ("RGB", "L") or min(front.size) <= 0:
         raise ValueError("Fronte RGB o L non vuoto richiesto")
@@ -33,7 +35,7 @@ def extend_edges(
     left, top, right, bottom = padding
     w, h = front.size
     result = Image.new(front.mode, (left + w + right, top + h + bottom))
-    result.info = front.info.copy()
+    result.info = deepcopy(front.info)
     result.paste(front, (left, top))
     for side, box, target in (
         ("left", (0, 0, 1, h), (0, top, left, top + h)),

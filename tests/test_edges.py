@@ -52,3 +52,14 @@ def test_uniform_tints_and_independent_front():
 def test_invalid_options(kwargs):
     with pytest.raises(ValueError):
         extend_edges(Image.new("RGB", (2, 2)), **kwargs)
+
+
+def test_nested_metadata_are_independent():
+    front = Image.new("RGB", (2, 2))
+    front.info = {"icc_profile": b"synthetic", "custom": {"labels": ["originale"]}}
+    result = extend_edges(front, (1, 1, 1, 1))
+    assert result.info == front.info
+    result.info["custom"]["labels"].append("risultato")
+    assert front.info["custom"]["labels"] == ["originale"]
+    front.info["custom"]["labels"].append("fronte")
+    assert result.info["custom"]["labels"] == ["originale", "risultato"]
