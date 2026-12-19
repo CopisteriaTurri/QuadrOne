@@ -86,3 +86,6 @@ commit. Se hai preparato solo parte di un file, l'hook lo lascia intatto.
 Correggilo e seleziona le modifiche con `git add -p`.
 
 La CI continua a verificare il formato con Ruff.
+
+La [prova Q24 del carico massimo](docs/q24-carico.md) misura rendering,
+conversione e validazione TIFF RGB/BN sintetici con il limite RAM effettivo.

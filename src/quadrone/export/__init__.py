@@ -10,7 +10,6 @@ from pathlib import Path
 
 from PIL import Image, ImageCms
 
-
 # 1080 × 1580 mm a 300 PPI, anche in orizzontale.
 _MAX_EXPORT_PIXELS = 12_756 * 18_661
 
