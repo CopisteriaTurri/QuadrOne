@@ -89,3 +89,7 @@ La CI continua a verificare il formato con Ruff.
 
 La [prova Q24 del carico massimo](docs/q24-carico.md) misura rendering,
 conversione e validazione TIFF RGB/BN sintetici con il limite RAM effettivo.
+
+La finestra applicativa Q30 si avvia con
+`uv run --locked --group q03 python -m quadrone.ui`.
+Vedere [stato e prove della GUI](docs/q30-desktop.md).
