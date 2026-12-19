@@ -47,9 +47,34 @@ def render(
         src, dst = image.load(), result.load()
         scale = max(1.0, (25.4 / 300) / transform.scale_mm_per_px)
         channels = len(image.getbands())
+        # A scala 1:1 i centri coincidono e Lanczos restituisce il pixel
+        # originale. La sorgente copre anche tutti i bordi automatici.
+        direct = (
+            transform == Transform(25.4 / 300)
+            and image.size == result.size
+            and sides is None
+        )
+        left, right = max(0, graphic.x0), min(width, graphic.x1)
         for y in range(height):
             if cancelled and cancelled():
                 raise RenderCancelled()
+            if direct:
+                if graphic.y0 <= y < graphic.y1 and left < right:
+                    if y == max(0, graphic.y0):
+                        # Mantieni le verifiche di fronte e riserva.
+                        compose_coordinates(
+                            transform,
+                            image.size,
+                            geometry.front,
+                            (left + 0.5) * 25.4 / 300,
+                            (y + 0.5) * 25.4 / 300,
+                            reserve_mm=reserve_mm,
+                        )
+                    with image.crop((left, y, right, y + 1)) as row:
+                        result.paste(row, (left, y))
+                if progress:
+                    progress(y + 1, height)
+                continue
             for x in range(width):
                 xm, ym = (x + 0.5) * 25.4 / 300, (y + 0.5) * 25.4 / 300
                 if not (graphic.x0 <= x < graphic.x1 and graphic.y0 <= y < graphic.y1):

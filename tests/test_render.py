@@ -143,3 +143,23 @@ def test_integrated_marks():
                 x = mm_to_px(g.front.x0)
                 assert plain.getpixel((x, 0)) == 255
                 assert marked.getpixel((x, 0)) < 255
+
+
+@pytest.mark.parametrize("mode", ["L", "RGB"])
+def test_sheet_at_native_resolution_matches_lanczos(mode):
+    g = geometry()
+    size = mm_to_px(g.sheet.width)
+    transform = Transform(25.4 / 300)
+    with Image.new(mode, (size, size)) as image:
+        image.putdata([i % 251 for i in range(size * size)])
+        rows = []
+        with (
+            render(
+                image, transform, g, marks=False, progress=lambda n, _: rows.append(n)
+            ) as direct,
+            render(image, transform, g, sides={}, marks=False) as reference,
+        ):
+            assert direct.tobytes() == reference.tobytes()
+            assert rows == list(range(1, size + 1))
+        with pytest.raises(ValueError, match="riserva"):
+            render(image, transform, g, reserve_mm=-1)

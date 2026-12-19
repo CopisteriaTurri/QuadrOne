@@ -100,3 +100,13 @@ prima della consegna; le garanzie di pubblicazione su NAS restano da verificare.
 `quadrone.export.validate_tiff` verifica tag, dimensioni e profilo attesi e
 rilegge tutti i pixel prima che `write_tiff` pubblichi il file temporaneo.
 La rilettura usa Pillow e richiede memoria per l'intera immagine.
+
+## Carico Q24
+
+La prova riproducibile `scripts/q24_probe.py` attraversa il renderer Q19,
+la conversione ICC BN quando richiesta e `write_tiff`, inclusa la rilettura
+prima della pubblicazione e la rimozione dei temporanei. Il caso sintetico
+usa campionamento 1:1 senza rotazione e crocini attivi. Per questo caso il
+renderer copia i pixel allineati per righe; trasformazioni e bordi diversi
+mantengono il percorso generale. Misure e confini sono in
+[Q24](docs/q24-carico.md).
