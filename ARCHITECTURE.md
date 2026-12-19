@@ -78,3 +78,11 @@ predefinita conserva il comportamento Q10. `quadrone.color.to_srgb` offre la
 stessa conversione per immagini Pillow RGB/RGBA/L/LA a 8 bit; conserva alfa
 e normalizza la trasparenza tRNS di RGB e grigio in un canale alfa; non
 compone e richiede un ICC compatibile con i canali quando presente.
+
+## Conversione Q21
+
+`quadrone.color.to_gray` converte un composito opaco sRGB, crocini inclusi,
+in `L` tramite un profilo ICC grigio configurabile. Il profilo predefinito usa
+la curva sRGB ed è provvisorio fino al collaudo CADlink. Il risultato porta il
+profilo di destinazione nei metadati Pillow; il salvataggio deve incorporarlo
+esplicitamente. La conversione opera interamente in memoria.

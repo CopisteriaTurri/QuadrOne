@@ -106,3 +106,68 @@ def test_trns_preserved_directly_and_on_read(
     assert read.image.getpixel((0, 0)) == (255, 255, 255)
     assert read.image.getpixel((1, 0)) == converted.getpixel((1, 0))[:3]
     assert "Trasparenza composta su bianco" in read.warnings
+
+
+def test_gray_ramp_and_profile_roundtrip(tmp_path):
+    from quadrone.color import provisional_gray_profile, to_gray
+
+    ramp = Image.new("RGB", (256, 1))
+    ramp.putdata([(i, i, i) for i in range(256)])
+    working, _ = to_srgb(ramp)
+    result = to_gray(working)
+    values = list(result.get_flattened_data())
+    assert result.mode == "L"
+    assert values == sorted(values)
+    assert values[0] == 0 and values[-1] == 255
+    assert result.info["icc_profile"] == provisional_gray_profile()
+    from io import BytesIO
+
+    description = ImageCms.getProfileDescription(
+        ImageCms.ImageCmsProfile(BytesIO(result.info["icc_profile"]))
+    )
+    assert description.strip() == "QuadrOne grigio provvisorio - curva sRGB"
+    path = tmp_path / "grigio.tif"
+    result.save(path, icc_profile=result.info["icc_profile"])
+    with Image.open(path) as saved:
+        assert saved.mode == "L"
+        assert saved.info["icc_profile"] == result.info["icc_profile"]
+        assert (
+            ImageCms.getProfileDescription(
+                ImageCms.ImageCmsProfile(BytesIO(saved.info["icc_profile"]))
+            ).strip()
+            == description.strip()
+        )
+        assert list(saved.get_flattened_data()) == values
+    assert (
+        list(to_gray(working, provisional_gray_profile()).get_flattened_data())
+        == values
+    )
+
+
+def test_gray_rejects_bad_inputs():
+    from quadrone.color import to_gray
+
+    image, _ = to_srgb(Image.new("RGB", (1, 1)))
+    with pytest.raises(ColorError):
+        to_gray(image, b"corrotto")
+    with pytest.raises(ColorError):
+        to_gray(image, image.info["icc_profile"])
+    with pytest.raises(ColorError):
+        to_gray(Image.new("RGB", (1, 1)))
+    with pytest.raises(ColorError):
+        to_gray(Image.new("RGBA", (1, 1)))
+
+
+def test_gray_conversion_includes_marks():
+    from quadrone.color import to_gray
+    from quadrone.core import Canvas, Sides
+    from quadrone.core.geometry import geometry, mm_to_px
+    from quadrone.imaging.marks import draw_marks
+
+    g = geometry(Canvas(10, 10), Sides(), margin_mm=12)
+    width, height = mm_to_px(g.sheet.width), mm_to_px(g.sheet.height)
+    image, _ = to_srgb(Image.new("RGB", (width, height), "white"))
+    marked = draw_marks(image, g, mode="black")
+    gray = to_gray(marked)
+    assert gray.getpixel((mm_to_px(g.front.x0), 0)) == 0
+    assert gray.getpixel((0, 0)) == 255
