@@ -59,3 +59,65 @@ escludendo la directory corrente e `PYTHONPATH` dalla risoluzione dei moduli.
 Dopo le correzioni di review, ripetizione completa: RGB 5,024 s e
 2766,86 MiB; BN 7,715 s e 2768,74 MiB. Entrambi exit 0, stesse dimensioni
 TIFF e temporanei della tabella, cgroup sempre 8 GiB.
+
+## Riduzione del picco (#94)
+
+Il percorso predefinito della probe ora usa `render_blocks` e `write_blocks`.
+Per il riferimento precedente aggiungere `--reference`; il confronto usa la
+stessa sorgente deterministica e lo stesso ambiente, con processi nuovi.
+Comandi per ciascun valore `RGB` e `BN`:
+
+```sh
+uv run --locked python scripts/q24_probe.py --mode RGB --mm 480 680 --reference
+uv run --locked python scripts/q24_probe.py --mode RGB --mm 480 680
+uv run --locked python scripts/q24_probe.py --mode RGB --mm 1080 1580 --reference
+uv run --locked python scripts/q24_probe.py --mode RGB --mm 1080 1580
+```
+
+Il fronte è rispettivamente 400×600 e 1000×1500 mm: entrambi includono
+80 mm aggiuntivi per il foglio. Il blocco è largo quanto il foglio e alto
+256 righe (ultimo parziale). Sul massimo RGB il buffer pixel compatto è
+circa 9,34 MiB; Pillow usa internamente quattro byte per pixel RGB. Restano
+la sorgente completa, blocco RGB, eventuale blocco ICC L, buffer compressi,
+cache degli allocatori e metadati. Nessun validatore separato nel nuovo
+percorso. Il TIFF usa strisce più alte di quelle Pillow: dimensioni compresse
+diverse non implicano differenze nei pixel.
+
+I test confrontano tutti i pixel e ICC con il renderer di riferimento in RGB
+e BN, comprendendo dettaglio sintetico, giunzioni, ultimo blocco parziale,
+rotazioni 17° e 90° e crocini. Verificano inoltre errori del produttore,
+corruzione Deflate, cancellazione e conservazione della destinazione.
+Il rendering generale conserva il costo Python per pixel: queste misure
+1:1 non garantiscono 120 secondi con rotazioni o riduzioni. Windows e
+hardware fisico 16 GB rimangono da misurare; nessuna stampa o consegna reale.
+
+Misure ripetute 19 dicembre 2026, Linux x86_64, Python 3.13.5 e Pillow
+13.0.0, cgroup 8 GiB. Campionamento ogni 10 ms dei RSS simultanei del processo
+e di tutti i discendenti tramite `/proc`; massimi dell'albero riportati sotto,
+non somme di massimi indipendenti. Temporaneo sul filesystem della destinazione;
+spazio campionato massimo coincide con TIFF finale, nessun residuo, tutti exit 0.
+
+| Foglio mm | Modalità | RSS prima/dopo MiB | Totale prima/dopo s | Temporaneo prima/dopo byte |
+|---|---|---:|---:|---:|
+| 480×680 | RGB | 543,09 / 214,69 | 1,018 / 0,992 | 2214608 / 990659 |
+| 480×680 | BN | 542,96 / 212,39 | 1,475 / 1,648 | 729686 / 303060 |
+| 1080×1580 | RGB | 2770,26 / 988,97 | 4,870 / 4,619 | 13174082 / 4962008 |
+| 1080×1580 | BN | 2770,16 / 971,17 | 7,535 / 7,658 | 4473562 / 1774126 |
+
+Riduzione sul massimo: 64,3% RGB e 64,9% BN. Il lavoro ordinario sintetico
+rimane ampiamente sotto 120 secondi. Il limite del campionamento è 10 ms;
+allocazioni transitorie più brevi potrebbero sfuggire. Il massimo RSS del
+processo principale è anche registrato da `resource` e concorda con quello
+dell'albero. La prova non include consumo di memoria del filesystem tmpfs nel
+RSS dei processi: non è una misura del picco globale del cgroup.
+
+L'API `export.blocks.export_sheet` coordina rendering, ICC grigio, codifica e
+validazione, senza dover replicare la logica della probe. Progress e cancelled
+sono inoltrati al renderer; cancelled viene controllato anche nel writer.
+
+Il campionatore riproducibile Linux `scripts/q24_measure.py` esegue entrambe
+le modalità e i due formati in processi nuovi. Usare
+`uv run --locked python scripts/q24_measure.py --reference` e poi
+`uv run --locked python scripts/q24_measure.py`, da un ambiente con `/proc`
+leggibile per i processi figli. La sandbox che nasconde `/proc` restituisce
+zero e rende la misura RSS dell'albero inutilizzabile.

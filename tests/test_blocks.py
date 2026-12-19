@@ -1,0 +1,190 @@
+import pytest
+from PIL import Image
+
+from quadrone.color import provisional_gray_profile, to_gray, to_srgb
+from quadrone.core import Canvas, Transform
+from quadrone.core.geometry import Geometry, Rect, geometry, mm_to_px
+from quadrone.export import ExportCancelled
+from quadrone.export.blocks import write_blocks
+from quadrone.imaging.render import render, render_blocks
+
+
+@pytest.mark.parametrize("angle", [0, 17, 90])
+@pytest.mark.parametrize("mode", ["RGB", "L"])
+def test_blocks_equal_reference(tmp_path, angle, mode):
+    g = (
+        geometry(Canvas(2, 3))
+        if angle == 0
+        else Geometry(
+            Rect(0, 0, 4, 4),
+            Rect(1, 1, 3, 3),
+            Rect(0.5, 0.5, 3.5, 3.5),
+            Rect(0.2, 0.2, 3.8, 3.8),
+            None,
+            (),
+        )
+    )
+    size = tuple(mm_to_px(v) for v in (g.sheet.width, g.sheet.height))
+    with Image.new("RGB", size) as source:
+        for y in range(source.height):
+            for x in range(source.width):
+                source.putpixel((x, y), (x % 256, y % 256, (x * 7 + y) % 256))
+        image, _ = to_srgb(source)
+    t = Transform(25.4 / 300, 4 if angle == 90 else 0, 0, angle)
+    with image, render(image, t, g, marks=angle == 0, reserve_mm=0) as reference:
+        if mode == "L":
+            ref = to_gray(reference)
+        else:
+            ref = reference.copy()
+
+        def blocks():
+            for block in render_blocks(image, t, g, marks=angle == 0, reserve_mm=0):
+                if mode == "L":
+                    with to_gray(block) as gray:
+                        yield gray
+                else:
+                    yield block
+
+        output = tmp_path / "sintetico.tif"
+        write_blocks(
+            blocks(),
+            output,
+            size=size,
+            mode=mode,
+            profile=provisional_gray_profile()
+            if mode == "L"
+            else image.info["icc_profile"],
+        )
+        with ref, Image.open(output) as actual:
+            assert actual.tobytes() == ref.tobytes()
+            assert actual.info["icc_profile"] == ref.info["icc_profile"]
+
+
+def test_cancel_and_failure_preserve_destination(tmp_path):
+    destination = tmp_path / "sintetico.tif"
+    destination.write_bytes(b"precedente")
+    with Image.new("RGB", (10, 10)) as source:
+        image, _ = to_srgb(source)
+    with image:
+        with pytest.raises(ExportCancelled):
+            write_blocks(
+                iter([image]),
+                destination,
+                size=image.size,
+                mode="RGB",
+                profile=image.info["icc_profile"],
+                cancelled=lambda: True,
+            )
+        with pytest.raises(ValueError):
+            write_blocks(
+                iter([]),
+                destination,
+                size=image.size,
+                mode="RGB",
+                profile=image.info["icc_profile"],
+            )
+    assert destination.read_bytes() == b"precedente"
+    assert list(tmp_path.iterdir()) == [destination]
+
+
+def test_corruption_and_cancel_during_encoding(tmp_path):
+    from quadrone.export import TiffValidationError
+    from quadrone.export.blocks import validate_blocks
+
+    destination = tmp_path / "sintetico.tif"
+    with Image.new("RGB", (10, 10)) as source:
+        image, _ = to_srgb(source)
+    with image:
+        profile = image.info["icc_profile"]
+
+        def interrupted():
+            yield image
+            raise OSError("Guasto sintetico")
+
+        with pytest.raises(OSError):
+            write_blocks(
+                interrupted(), destination, size=(10, 20), mode="RGB", profile=profile
+            )
+        assert not list(tmp_path.iterdir())
+
+        def cancelled_blocks():
+            yield image
+            yield image
+
+        calls = []
+
+        def cancelled():
+            calls.append(True)
+            return len(calls) >= 3
+
+        with pytest.raises(ExportCancelled):
+            write_blocks(
+                cancelled_blocks(),
+                destination,
+                size=(10, 20),
+                mode="RGB",
+                profile=profile,
+                cancelled=cancelled,
+            )
+        assert not list(tmp_path.iterdir())
+        write_blocks(
+            iter([image]), destination, size=image.size, mode="RGB", profile=profile
+        )
+        raw = bytearray(destination.read_bytes())
+        raw[10] ^= 255
+        destination.write_bytes(raw)
+        with pytest.raises(TiffValidationError):
+            validate_blocks(destination, size=image.size, mode="RGB", profile=profile)
+
+
+def test_progress_and_render_cancel():
+    from quadrone.imaging.render import RenderCancelled
+
+    g = geometry(Canvas(2, 3))
+    size = tuple(mm_to_px(v) for v in (g.sheet.width, g.sheet.height))
+    rows = []
+    with Image.new("RGB", size) as source:
+        blocks = render_blocks(
+            source,
+            Transform(25.4 / 300),
+            g,
+            progress=lambda a, b: rows.append((a, b)),
+            cancelled=lambda: len(rows) >= 257,
+        )
+        first = next(blocks)
+        assert first.height == 256
+        with pytest.raises(RenderCancelled):
+            next(blocks)
+        assert rows[-1] == (257, size[1])
+        assert source.getpixel((0, 0)) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("gray", [False, True])
+def test_export_sheet_single_partial_block(tmp_path, gray):
+    from quadrone.export.blocks import export_sheet
+
+    g = Geometry(
+        Rect(0, 0, 4, 4),
+        Rect(1, 1, 3, 3),
+        Rect(0.5, 0.5, 3.5, 3.5),
+        Rect(0.2, 0.2, 3.8, 3.8),
+        None,
+        (),
+    )
+    with Image.new("RGB", (48, 48), (35, 79, 130)) as source:
+        image, _ = to_srgb(source)
+    with image:
+        output = tmp_path / "sintetico.tif"
+        export_sheet(
+            image,
+            Transform(25.4 / 300),
+            g,
+            output,
+            gray=gray,
+            marks=False,
+            reserve_mm=0,
+        )
+        with Image.open(output) as actual:
+            actual.load()
+            assert actual.mode == ("L" if gray else "RGB")
+            assert actual.size == (47, 47)

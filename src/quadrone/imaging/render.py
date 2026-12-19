@@ -27,6 +27,7 @@ def render(
     progress: Callable[[int, int], None] | None = None,
     cancelled: Callable[[], bool] | None = None,
     marks: bool = True,
+    _rows: tuple[int, int] | None = None,
 ) -> Image.Image:
     """Restituisce un foglio RGB o L a 300 PPI; il chiamante possiede il risultato.
 
@@ -41,7 +42,10 @@ def render(
     width, height = mm_to_px(sheet.width), mm_to_px(sheet.height)
     if width <= 0 or height <= 0:
         raise ValueError("Foglio vuoto")
-    result = Image.new(image.mode, (width, height), "white")
+    start, stop = _rows if _rows is not None else (0, height)
+    if not 0 <= start < stop <= height:
+        raise ValueError("Intervallo righe non valido")
+    result = Image.new(image.mode, (width, stop - start), "white")
     result.info = deepcopy(image.info)
     try:
         src, dst = image.load(), result.load()
@@ -51,11 +55,11 @@ def render(
         # originale. La sorgente copre anche tutti i bordi automatici.
         direct = (
             transform == Transform(25.4 / 300)
-            and image.size == result.size
+            and image.size == (width, height)
             and sides is None
         )
         left, right = max(0, graphic.x0), min(width, graphic.x1)
-        for y in range(height):
+        for y in range(start, stop):
             if cancelled and cancelled():
                 raise RenderCancelled()
             if direct:
@@ -71,7 +75,7 @@ def render(
                             reserve_mm=reserve_mm,
                         )
                     with image.crop((left, y, right, y + 1)) as row:
-                        result.paste(row, (left, y))
+                        result.paste(row, (left, y - start))
                 if progress:
                     progress(y + 1, height)
                 continue
@@ -93,7 +97,7 @@ def render(
                         image.mode == "RGB" and not isinstance(coordinate, tuple)
                     ):
                         raise ValueError("Tinta incompatibile con la sorgente")
-                    dst[x, y] = coordinate
+                    dst[x, y - start] = coordinate
                     continue
                 sx, sy = coordinate
                 values = [0.0] * channels
@@ -103,16 +107,27 @@ def render(
                         for c, value in enumerate((pixel,) if channels == 1 else pixel):
                             values[c] += value * wx * wy
                 value = tuple(min(255, max(0, floor(v + 0.5))) for v in values)
-                dst[x, y] = value[0] if channels == 1 else value
+                dst[x, y - start] = value[0] if channels == 1 else value
             if progress:
                 progress(y + 1, height)
         if cancelled and cancelled():
             raise RenderCancelled()
         if marks:
-            marked = draw_marks(result, geometry)
-            result.close()
+            marked = draw_marks(result, geometry, _origin_y=start, _in_place=True)
             result = marked
         return result
     except BaseException:
         result.close()
         raise
+
+
+def render_blocks(image, transform, geometry, *, block_rows=256, **kwargs):
+    """Produce strisce globali; chiude ciascun blocco quando il consumer avanza."""
+    if type(block_rows) is not int or block_rows <= 0:
+        raise ValueError("Altezza blocco intera positiva richiesta")
+    height = mm_to_px(geometry.sheet.height)
+    for y in range(0, height, block_rows):
+        with render(
+            image, transform, geometry, _rows=(y, min(height, y + block_rows)), **kwargs
+        ) as block:
+            yield block

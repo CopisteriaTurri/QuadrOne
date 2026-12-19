@@ -14,6 +14,7 @@ from quadrone.color import to_gray, to_srgb
 from quadrone.core import Canvas, Transform
 from quadrone.core.geometry import geometry, mm_to_px
 from quadrone.export import _MAX_EXPORT_PIXELS, write_tiff
+from quadrone.export.blocks import export_sheet
 from quadrone.imaging.render import render
 
 
@@ -38,6 +39,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=("RGB", "BN"), required=True)
     parser.add_argument("--mm", nargs=2, type=float, default=(1080, 1580))
+    parser.add_argument("--reference", action="store_true")
     args = parser.parse_args()
     try:
         layout, size = probe_geometry(args.mm)
@@ -56,35 +58,43 @@ def main():
             profiled, _ = to_srgb(sample)
             image.info["icc_profile"] = profiled.info["icc_profile"]
             profiled.close()
-        rendered = render(
-            image,
-            Transform(25.4 / 300, 0, 0, 0),
-            layout,
-        )
-        image.close()
-        image = rendered
-        if args.mode == "BN":
-            gray = to_gray(image)
-            image.close()
-            image = gray
-        prepared = time.perf_counter()
         destination = Path(folder) / "sintetico.tif"
         temporary_peak = [0]
         stop = threading.Event()
 
         def monitor():
             while not stop.is_set():
+                total = 0
                 for path in Path(folder).glob(".quadrone-*"):
                     try:
-                        temporary_peak[0] = max(temporary_peak[0], path.stat().st_size)
+                        total += path.stat().st_size
                     except FileNotFoundError:
                         pass
+                temporary_peak[0] = max(temporary_peak[0], total)
                 stop.wait(0.01)
 
         observer = threading.Thread(target=monitor)
         observer.start()
         try:
-            write_tiff(image, destination)
+            if args.reference:
+                rendered = render(image, Transform(25.4 / 300), layout)
+                image.close()
+                image = rendered
+                if args.mode == "BN":
+                    gray = to_gray(image)
+                    image.close()
+                    image = gray
+                prepared = time.perf_counter()
+                write_tiff(image, destination)
+            else:
+                prepared = time.perf_counter()
+                export_sheet(
+                    image,
+                    Transform(25.4 / 300),
+                    layout,
+                    destination,
+                    gray=args.mode == "BN",
+                )
         finally:
             stop.set()
             observer.join()

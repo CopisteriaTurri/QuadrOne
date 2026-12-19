@@ -110,3 +110,23 @@ usa campionamento 1:1 senza rotazione e crocini attivi. Per questo caso il
 renderer copia i pixel allineati per righe; trasformazioni e bordi diversi
 mantengono il percorso generale. Misure e confini sono in
 [Q24](docs/q24-carico.md).
+
+## Esportazione a strisce Q24
+
+`imaging.render_blocks` usa il renderer di riferimento con intervalli di righe
+in coordinate globali: Lanczos, rotazioni e bordi conservano gli stessi campioni.
+Ogni striscia di massimo 256 righe è posseduta dal generatore e viene chiusa
+quando il consumer avanza. I crocini neri vengono applicati sul blocco posseduto,
+senza copiare l'intero foglio. `render` resta disponibile per anteprima e
+confronto in memoria; `draw_marks` conserva il contratto pubblico su copia.
+
+`export.blocks.write_blocks` consuma strisce ordinate RGB o L già profilate.
+La conversione `color.to_gray` si applica prima della consegna di ciascun blocco.
+Il writer produce TIFF classico little endian, Deflate per striscia, 8 bit,
+300 PPI e ICC incorporato, senza alfa. Non supporta BigTIFF né pagine multiple:
+il massimo ammesso resta il foglio Q24. Una rilettura verifica tutti i tag
+richiesti e decomprime integralmente ogni striscia entro un buffer limitato,
+prima di `os.replace` sullo stesso filesystem. Errori e annullamento eliminano
+il temporaneo senza modificare una destinazione esistente. L'annullamento si
+controlla anche tra le strisce della rilettura; il renderer mantiene avanzamento
+per riga. La sorgente Pillow resta decodificata integralmente in memoria.

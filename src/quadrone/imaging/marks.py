@@ -42,11 +42,14 @@ def draw_marks(
     color: int | tuple[int, int, int] | None = None,
     distance_mm: float = 10,
     width_pt: float = 0.5,
+    _origin_y: int = 0,
+    _in_place: bool = False,
 ) -> Image.Image:
     """Disegna su copia; auto sceglie il maggior contrasto medio per segmento."""
-    if image.mode not in ("RGB", "L") or image.size != (
-        mm_to_px(geometry.sheet.width),
-        mm_to_px(geometry.sheet.height),
+    if (
+        image.mode not in ("RGB", "L")
+        or image.width != mm_to_px(geometry.sheet.width)
+        or (not _in_place and image.height != mm_to_px(geometry.sheet.height))
     ):
         raise ValueError("Foglio RGB o L a 300 PPI richiesto")
     if mode not in ("black", "white", "auto", "custom"):
@@ -64,7 +67,7 @@ def draw_marks(
             raise ValueError("Tinta incompatibile con il foglio")
     elif color is not None:
         raise ValueError("Tinta ammessa solo in modalità custom")
-    result = image.copy()
+    result = image if _in_place else image.copy()
     pixels = result.load()
     source = image.load()
     factor = 300 / 25.4
@@ -74,7 +77,7 @@ def draw_marks(
         center = (seg.x0 if vertical else seg.y0) * factor
         start = mm_to_px(seg.y0 if vertical else seg.x0)
         end = mm_to_px(seg.y1 if vertical else seg.x1)
-        cross_limit = image.width if vertical else image.height
+        cross_limit = image.width if vertical else mm_to_px(geometry.sheet.height)
         cross_start = max(0, floor(center - half))
         cross_end = min(cross_limit, floor(center + half) + 1)
         samples = []
@@ -85,7 +88,8 @@ def draw_marks(
                 )
                 if coverage:
                     x, y = (cross, along) if vertical else (along, cross)
-                    samples.append((x, y, coverage))
+                    if _origin_y <= y < _origin_y + image.height:
+                        samples.append((x, y - _origin_y, coverage))
         if not samples:
             continue
         if mode == "auto":
