@@ -45,3 +45,57 @@ def test_cancel_and_write_failure_leave_destination_untouched(tmp_path, monkeypa
         write_tiff(image, path)
     assert path.read_bytes() == b"precedente"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["out.tif"]
+
+
+def test_validation_rejects_wrong_mode_dpi_and_truncation(tmp_path):
+    from quadrone.export import TiffValidationError, validate_tiff
+
+    image, _ = to_srgb(Image.new("RGB", (40, 40), "gray"))
+    profile = image.info["icc_profile"]
+    path = tmp_path / "sample.tif"
+    write_tiff(image, path)
+    with pytest.raises(TiffValidationError):
+        validate_tiff(path, size=image.size, mode="L", profile=profile)
+    image.save(
+        path, compression="tiff_adobe_deflate", dpi=(72, 72), icc_profile=profile
+    )
+    with pytest.raises(TiffValidationError):
+        validate_tiff(path, size=image.size, mode="RGB", profile=profile)
+    write_tiff(image, path)
+    path.write_bytes(path.read_bytes()[:100])
+    with pytest.raises(TiffValidationError):
+        validate_tiff(path, size=image.size, mode="RGB", profile=profile)
+
+
+def test_validation_failure_preserves_destination(tmp_path, monkeypatch):
+    import quadrone.export as export
+
+    image, _ = to_srgb(Image.new("RGB", (2, 2)))
+    path = tmp_path / "out.tif"
+    path.write_bytes(b"precedente")
+
+    def fail(*args, **kwargs):
+        raise export.TiffValidationError("errore simulato")
+
+    monkeypatch.setattr(export, "validate_tiff", fail)
+    with pytest.raises(export.TiffValidationError):
+        write_tiff(image, path)
+    assert path.read_bytes() == b"precedente"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["out.tif"]
+
+
+def test_validation_rejects_alpha(tmp_path):
+    from quadrone.export import TiffValidationError, validate_tiff
+
+    image, _ = to_srgb(Image.new("RGB", (4, 4)))
+    path = tmp_path / "alpha.tif"
+    image.convert("RGBA").save(
+        path,
+        compression="tiff_adobe_deflate",
+        dpi=(300, 300),
+        icc_profile=image.info["icc_profile"],
+    )
+    with pytest.raises(TiffValidationError):
+        validate_tiff(
+            path, size=image.size, mode="RGB", profile=image.info["icc_profile"]
+        )

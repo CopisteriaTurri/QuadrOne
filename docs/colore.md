@@ -63,3 +63,12 @@ validazione prima della consegna restano da verificare in Q45 e Q23. Il
 profilo grigio predefinito resta provvisorio e richiede prova CADlink fisica.
 Il controllo indipendente con tifffile richiede `uv run --locked --group q03
 pytest tests/test_export.py`.
+
+## Validazione Q23
+
+Prima della pubblicazione `write_tiff` riapre il file temporaneo, controlla
+formato, dimensioni, canali, tag, risoluzione e profilo atteso e decodifica
+l'intera immagine. Un errore solleva `TiffValidationError` e conserva il file
+preesistente. La rilettura usa Pillow e richiede memoria per l'immagine completa;
+il confronto indipendente con tifffile è svolto nei test sintetici. Il collaudo
+fisico CADlink e le garanzie su NAS restano aperti.

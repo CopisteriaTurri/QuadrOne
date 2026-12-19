@@ -13,6 +13,50 @@ class ExportCancelled(Exception):
     """Esportazione annullata prima della pubblicazione."""
 
 
+class TiffValidationError(ValueError):
+    """TIFF non conforme o non decodificabile."""
+
+
+def validate_tiff(
+    path: str | os.PathLike[str], *, size: tuple[int, int], mode: str, profile: bytes
+) -> None:
+    """Riapre e decodifica il TIFF verificando il contratto di uscita."""
+    if mode not in {"RGB", "L"}:
+        raise ValueError("Modalità attesa RGB o L")
+    try:
+        with Image.open(path) as result:
+            tags = result.tag_v2
+            samples = 3 if mode == "RGB" else 1
+            bits = tags.get(258)
+            if isinstance(bits, int):
+                bits = (bits,)
+            if (
+                result.format != "TIFF"
+                or result.size != size
+                or result.mode != mode
+                or getattr(result, "n_frames", 1) != 1
+                or tags.get(259) not in (8, 32946)
+                or tags.get(262) != (2 if mode == "RGB" else 1)
+                or tags.get(277, 1) != samples
+                or bits != (8,) * samples
+                or tags.get(338)
+                or tags.get(296) != 2
+                or tags.get(282) != 300
+                or tags.get(283) != 300
+                or tags.get(34675) != profile
+            ):
+                raise TiffValidationError(
+                    "TIFF non conforme: tag, dimensioni o profilo errati"
+                )
+            result.load()
+    except TiffValidationError:
+        raise
+    except (OSError, ValueError, SyntaxError, EOFError) as exc:
+        raise TiffValidationError(
+            "TIFF corrotto, troncato o non decodificabile"
+        ) from exc
+
+
 def write_tiff(
     image: Image.Image,
     destination: str | os.PathLike[str],
@@ -54,6 +98,7 @@ def write_tiff(
             )
             stream.flush()
             os.fsync(stream.fileno())
+        validate_tiff(temporary, size=image.size, mode=image.mode, profile=profile)
         if cancelled and cancelled():
             raise ExportCancelled()
         os.replace(temporary, path)

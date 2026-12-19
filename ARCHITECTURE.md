@@ -94,3 +94,9 @@ esplicitamente. La conversione opera interamente in memoria.
 La codifica richiede un'immagine Pillow già interamente in memoria; il segnale
 di annullamento è verificato prima e dopo la codifica. Q23 valida il file
 prima della consegna; le garanzie di pubblicazione su NAS restano da verificare.
+
+## Validazione Q23
+
+`quadrone.export.validate_tiff` verifica tag, dimensioni e profilo attesi e
+rilegge tutti i pixel prima che `write_tiff` pubblichi il file temporaneo.
+La rilettura usa Pillow e richiede memoria per l'intera immagine.
