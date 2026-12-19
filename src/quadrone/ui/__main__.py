@@ -199,9 +199,14 @@ def main():
 
         args.qa.mkdir(parents=True, exist_ok=True)
         QTest.qWait(150)
-        assert window.document is None
-        assert window.tabs.isEnabled()
-        assert all(not c.isEnabled() for c in window.document_controls)
+        if window.document is not None:
+            raise RuntimeError("QA fallita: window.document is None")
+        if not (window.tabs.isEnabled()):
+            raise RuntimeError("QA fallita: window.tabs.isEnabled()")
+        if not (all(not c.isEnabled() for c in window.document_controls)):
+            raise RuntimeError(
+                "QA fallita: all(not c.isEnabled() for c in window.document_controls)"
+            )
         from quadrone.core import Canvas, Recipe, Source
 
         window.set_document(Recipe(Source("sintetico", 4000, 6000), Canvas(400, 600)))
@@ -211,33 +216,53 @@ def main():
                 Qt.MouseButton.LeftButton,
                 pos=window.tabs.tabRect(index).center(),
             )
-            assert window.preview.mode == index
+            if not (window.preview.mode == index):
+                raise RuntimeError("QA fallita: window.preview.mode == index")
             window.tabs.setFocus()
-            assert window.tabs.hasFocus()
+            if not (window.tabs.hasFocus()):
+                raise RuntimeError("QA fallita: window.tabs.hasFocus()")
             QTest.qWait(50)
-            assert window.grab().save(str(args.qa / f"{name}.png"))
+            if not (window.grab().save(str(args.qa / f"{name}.png"))):
+                raise RuntimeError(
+                    'QA fallita: window.grab().save(str(args.qa / f"{name}.png"))'
+                )
         for dock in window.docks:
             dock.toggleViewAction().trigger()
-            assert dock.isHidden()
+            if not (dock.isHidden()):
+                raise RuntimeError("QA fallita: dock.isHidden()")
             dock.toggleViewAction().trigger()
-            assert not dock.isHidden()
+            if not (not dock.isHidden()):
+                raise RuntimeError("QA fallita: not dock.isHidden()")
         window.tabs.setFocus()
         window.tabs.setCurrentIndex(0)
         before = window.tabs.currentIndex()
         QTest.keyClick(window.tabs, Qt.Key.Key_Right)
-        assert app.focusWidget() is not None
-        assert window.tabs.currentIndex() != before
+        if not (app.focusWidget() is not None):
+            raise RuntimeError("QA fallita: app.focusWidget() is not None")
+        if not (window.tabs.currentIndex() != before):
+            raise RuntimeError("QA fallita: window.tabs.currentIndex() != before")
+        window.resize(900, 600)
+        QTest.qWait(50)
+        if not (window.centralWidget().width() > 200):
+            raise RuntimeError("QA fallita: window.centralWidget().width() > 200")
+        if not (window.grab().save(str(args.qa / "ridotta.png"))):
+            raise RuntimeError(
+                'QA fallita: window.grab().save(str(args.qa / "ridotta.png"))'
+            )
+        window.set_document(None)
+        if not ("Nessun documento" == window.statusBar().currentMessage()):
+            raise RuntimeError(
+                'QA fallita: "Nessun documento" == window.statusBar().currentMessage()'
+            )
+        if not (window.grab().save(str(args.qa / "vuota.png"))):
+            raise RuntimeError(
+                'QA fallita: window.grab().save(str(args.qa / "vuota.png"))'
+            )
+        if not (window.close()):
+            raise RuntimeError("QA fallita: window.close()")
         print(
             f"PASS: viste, pannelli, focus; scala {os.getenv('QT_SCALE_FACTOR', '1')}"
         )
-        window.resize(900, 600)
-        QTest.qWait(50)
-        assert window.centralWidget().width() > 200
-        assert window.grab().save(str(args.qa / "ridotta.png"))
-        window.set_document(None)
-        assert "Nessun documento" == window.statusBar().currentMessage()
-        assert window.grab().save(str(args.qa / "vuota.png"))
-        assert window.close()
     else:
         app.exec()
 
