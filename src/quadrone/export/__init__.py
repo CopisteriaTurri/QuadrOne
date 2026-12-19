@@ -25,14 +25,15 @@ def validate_tiff(
         raise ValueError("Modalità attesa RGB o L")
     try:
         with Image.open(path) as result:
+            if result.format != "TIFF":
+                raise TiffValidationError("Formato non valido: TIFF richiesto")
             tags = result.tag_v2
             samples = 3 if mode == "RGB" else 1
             bits = tags.get(258)
             if isinstance(bits, int):
                 bits = (bits,)
             if (
-                result.format != "TIFF"
-                or result.size != size
+                result.size != size
                 or result.mode != mode
                 or getattr(result, "n_frames", 1) != 1
                 or tags.get(259) not in (8, 32946)

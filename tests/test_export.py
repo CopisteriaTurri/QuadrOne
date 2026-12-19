@@ -99,3 +99,44 @@ def test_validation_rejects_alpha(tmp_path):
         validate_tiff(
             path, size=image.size, mode="RGB", profile=image.info["icc_profile"]
         )
+
+
+def test_validation_rejects_png(tmp_path):
+    from quadrone.export import TiffValidationError, validate_tiff
+
+    image, _ = to_srgb(Image.new("RGB", (4, 4)))
+    path = tmp_path / "sample.png"
+    image.save(path)
+    with pytest.raises(TiffValidationError, match="TIFF richiesto"):
+        validate_tiff(
+            path, size=image.size, mode="RGB", profile=image.info["icc_profile"]
+        )
+
+
+def test_validation_rejects_truncated_strip_with_intact_tags(tmp_path):
+    tifffile = pytest.importorskip("tifffile")
+    np = pytest.importorskip("numpy")
+    from quadrone.export import TiffValidationError, validate_tiff
+
+    image, _ = to_srgb(Image.new("RGB", (32, 32)))
+    profile = image.info["icc_profile"]
+    path = tmp_path / "strip.tif"
+    tifffile.imwrite(
+        path,
+        np.zeros((32, 32, 3), dtype=np.uint8),
+        photometric="rgb",
+        compression="deflate",
+        resolution=(300, 300),
+        resolutionunit="INCH",
+        extratags=[(34675, "B", len(profile), profile, False)],
+    )
+    validate_tiff(path, size=image.size, mode="RGB", profile=profile)
+    with tifffile.TiffFile(path) as tif:
+        offset = tif.pages[0].dataoffsets[0]
+        count = tif.pages[0].databytecounts[0]
+    path.write_bytes(path.read_bytes()[: offset + count // 2])
+    with Image.open(path) as result:
+        assert result.tag_v2[34675] == profile
+        assert result.tag_v2[259] in (8, 32946)
+    with pytest.raises(TiffValidationError, match="decodificabile"):
+        validate_tiff(path, size=image.size, mode="RGB", profile=profile)
