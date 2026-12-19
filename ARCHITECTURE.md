@@ -49,3 +49,16 @@ abbondanza possono essere zero. `Sides.warnings` segnala abbondanza inferiore
 allo spessore senza impedire la revisione. Creare nuove ricette con
 `dataclasses.replace`. Serializzazione, regolazioni fotografiche, tinta dei
 bordi e geometria dei crocini restano alle rispettive issue successive.
+
+## Lettura Q10
+
+`quadrone.imaging.open_image` decodifica JPEG, PNG e TIFF con Pillow, senza Qt.
+Restituisce pixel indipendenti dal file, dimensioni memorizzate prima di EXIF,
+ICC originale e avvisi. Gli otto orientamenti vengono normalizzati una volta;
+non resta il tag Orientation. RGB senza profilo produce un avviso sRGB;
+il grigio senza profilo resta non caratterizzato. ICC corrotti o incompatibili,
+modalità ambigue, profondità oltre 8 bit e sorgenti multiframe sono rifiutati.
+Alfa e trasparenza palette sono composti su bianco prima del ricampionamento.
+La lettura è completa in memoria: rendering a blocchi e conversioni ICC restano
+alle rispettive issue. L'oggetto Pillow restituito è mutabile; il chiamante ne
+possiede i pixel. Non viene conservato un handle del file.

@@ -9,7 +9,7 @@ description = "Preparazione di immagini per tele da intelaiare"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
 license = "AGPL-3.0-only"
-dependencies = []
+dependencies = ["pillow==11.3.0"]
 
 [dependency-groups]
 dev = ["pytest==9.0.2", "ruff==0.14.10"]
