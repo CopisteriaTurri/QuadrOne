@@ -24,3 +24,15 @@ Decodificare il risultato con lettore indipendente, controllare tag, profilo coe
 2. Preparare la stessa rampa 0–255 con campiture neutre, ombre, alte luci e linee fini. Produrre il TIFF QuadrOne e il riferimento alla stessa scala. Confrontare anche il caso RGB.
 3. Stampare su autorizzazione, sulla stessa tela con identiche impostazioni RIP, modalità supporto e scala 100%. Registrare condizioni di osservazione, eventuali dominanti e differenze rispetto al riferimento.
 4. Misurare separazione dei segni, continuità dei bordi e visibilità dopo la piega. Annotare scostamenti in mm, esito e correzioni. Se la stampa è indisponibile lasciare aperta la verifica fisica. Pubblicare solo risultati anonimi.
+
+## Conversione Q20
+
+La conversione esplicita a sRGB usa LittleCMS con intento percettivo predefinito
+Pillow e conserva il profilo sRGB nei metadati dell'immagine. Per salvare con
+Pillow occorre passare `icc_profile=image.info["icc_profile"]` a `save`.
+La lettura con `working_srgb=True` applica la conversione prima della
+composizione su bianco; i pixel con ICC mancante sono assunti sRGB solo per
+RGB. Un grigio non caratterizzato richiede un profilo. Le immagini sono
+elaborate interamente in memoria; il rendering a blocchi e la scrittura TIFF
+finale restano alle rispettive issue. I test sintetici non sostituiscono la
+verifica visiva o la stampa fisica secondo il protocollo CADlink.
