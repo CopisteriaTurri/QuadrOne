@@ -117,3 +117,19 @@ su sfondi misti. Il foglio deve avere dimensioni raster coerenti con la
 geometria; il disegno opera in memoria e non è ancora integrato nel renderer a
 blocchi. [Confronto sintetico](q17/confronto.png): prima a sinistra, dopo a
 destra. Restano da verificare stampa fisica, piegatura e gestione ICC.
+
+## API Q18
+
+`quadrone.imaging.resample.resample` campiona una regione raster semiaperta in
+coordinate globali, usando l'inversa Q12 al centro di ogni pixel. Il filtro
+Lanczos-3 separabile sugli assi sorgente amplia il supporto in riduzione,
+normalizza i pesi ed estende la sorgente ai bordi ripetendo il pixel estremo.
+Ogni pixel è calcolato direttamente dalla sorgente, senza raster intermedi.
+I test confrontano linee sottili ruotate in un render unico e a blocchi con
+scarto massimo zero, e verificano identità, riduzione e ingrandimento.
+È un riferimento Python in memoria: prestazioni e consumo con immagini grandi,
+integrazione con bordi, gestione ICC e stampa restano da verificare. Il filtro
+separabile allineato alla sorgente è una approssimazione per rotazioni in
+riduzione, non un filtro isotropo esatto.
+[Confronto sintetico](q18/confronto.png): render unico, blocchi e differenza
+amplificati per mostrare i singoli pixel; il pannello differenza è nero.
