@@ -15,7 +15,7 @@ Scheletro Python disponibile. Le funzionalità applicative e gli installer sono 
 ## Sviluppo
 
 Base Q00: Python 3.13 (riferimento 3.13.5 in `.python-version`), layout
-`src/quadrone` e nessuna dipendenza applicativa. Qt e motore immagini saranno
+`src/quadrone` e Pillow per la lettura Q10. Qt e motore immagini saranno
 valutati in Q03 e Q04. La versione `0.0.0` identifica lo scheletro iniziale.
 
 Installare [uv](https://docs.astral.sh/uv/) e, da un checkout pulito, eseguire
