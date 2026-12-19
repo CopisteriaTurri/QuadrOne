@@ -77,3 +77,29 @@ ripetono la riga già estesa lateralmente. Il fronte resta identico e indipenden
 I test confrontano ogni pixel di gradienti sintetici e le quattro tinte.
 Composizione automatica, trasformazione e rendering a blocchi restano a Q16
 e alle issue successive; questa API lavora in memoria sul raster del fronte.
+
+## API Q16
+
+`quadrone.imaging.composition.compose_coordinates` sceglie per ogni punto le
+coordinate originali valide in automatico, altrimenti quelle riflesse con la
+riserva Q14. Gli override `Border` permettono specchio, estensione del punto
+più vicino al fronte e tinta solida. Alto e basso possiedono gli angoli, anche
+quando il lato orizzontale usa un'altra modalità; i lati opposti e il fronte
+restano indipendenti. La sorgente deve coprire il fronte esteso della riserva;
+un supporto non valido solleva `ValueError`. Le tinte sono interi L o terne
+RGB, senza conversione ICC; il chiamante verifica i canali dell'immagine.
+
+Con rotazione il confine di validità dell'originale può cambiare per riga:
+la scelta è puntuale e passa allo specchio appena l'originale manca. La giunzione
+può presentare un salto, poiché lo specchio usa la riserva fissa e non il
+confine variabile della sorgente. Nessuna sfumatura è applicata. Le coordinate
+sono continue e non rappresentano ancora un renderer, un filtro Lanczos o una
+verifica di stampa; queste integrazioni restano alle issue successive.
+
+L'estensione calcola l'inversa senza perdita di precisione nelle operazioni
+aritmetiche sui coefficienti della trasformazione e verifica il dominio
+sorgente prima dell'arrotondamento finale. Se un valore interno arrotonda al
+limite superiore, viene riportato al float interno più vicino; una lacuna
+reale resta un errore. I coefficienti trigonometrici sono floating point, con valori esatti per
+rotazioni cardinali. Sul bordo escluso si usa il limite dal fronte interno. Il calcolo puntuale esatto ha un costo da valutare
+nell'integrazione con il renderer a blocchi.
