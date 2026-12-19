@@ -17,7 +17,7 @@ q03 = [
     "numpy==2.3.3",
     "pillow==13.0.0",
     "pyside6-essentials==6.9.3",
-    "pyvips[binary]==3.0.0",
+    "pyvips[binary]==3.2.0",
     "tifffile==2025.9.20",
 ]
 

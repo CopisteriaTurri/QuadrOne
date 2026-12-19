@@ -164,12 +164,12 @@ wheels = [
 
 [[package]]
 name = "pyvips"
-version = "3.0.0"
+version = "3.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cffi" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4c/a2/d8ecd2f7ffa084870ba071a584aac44800a89f3c77b305999be7dc8b7bb3/pyvips-3.0.0.tar.gz", hash = "sha256:79459975e4a16089b0eaafed26eb1400ae66ebc16d3ff3a7d2241abcf19dc9e8", size = 56806, upload-time = "2025-04-28T10:07:43.784Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/df/f3/90993aab504fa2e1f28fcc09aa16b6ea4f00e75a037d9136e737855833e2/pyvips-3.2.0.tar.gz", hash = "sha256:5fa47cdce4e7f450747c118c12fde913e0710850c6015d8ec4f5af490003a347", size = 72067, upload-time = "2026-08-29T13:31:03.773Z" }
 
 [package.optional-dependencies]
 binary = [
@@ -230,7 +230,7 @@ q03 = [
     { name = "numpy", specifier = "==2.3.3" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "pyside6-essentials", specifier = "==6.9.3" },
-    { name = "pyvips", extras = ["binary"], specifier = "==3.0.0" },
+    { name = "pyvips", extras = ["binary"], specifier = "==3.2.0" },
     { name = "tifffile", specifier = "==2025.9.20" },
 ]
 
