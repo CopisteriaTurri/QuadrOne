@@ -5,8 +5,8 @@ RAM, Python 3.13.5 e libvips 8.18.8, due processi separati hanno prodotto:
 
 | Formato mm | Pixel a 300 PPI | Export secondi | Picco RSS MiB |
 |---|---|---|---|
-| 400×600 | 4724×7087 | 0,407 | 36,60 |
-| 1000×1500 | 11811×17717 | 2,350 | 41,13 |
+| 400×600 | 4724×7087 | 0,375 | 36,64 |
+| 1000×1500 | 11811×17717 | 2,302 | 40,87 |
 
 Riproduzione su Linux, dopo `uv sync --locked --group q03`:
 
@@ -19,8 +19,12 @@ Il grafo libvips genera un gradiente diagonale RGB 8 bit in coordinate globali,
 scrive TIFF ZIP a tasselli 256×256 (cache libvips 32 MiB), poi rilegge e
 confronta tutti i pixel con il riferimento analitico. Scarto massimo zero
 su entrambi i formati: include giunzioni interne, angoli e tasselli parziali.
-Non viene costruito un array completo Python. La durata misura generazione e
-scrittura, mentre il picco RSS del processo comprende anche la verifica.
+Non viene costruito un array completo Python. La durata va immediatamente
+da prima a dopo `tiffsave`: include la
+valutazione lazy del gradiente e la scrittura TIFF ZIP, esclude costruzione
+del grafo, creazione della directory temporanea e rilettura. Il
+picco RSS del processo comprende anche la verifica.
+
 `resource.ru_maxrss` è espresso in KiB su Linux; eseguire ogni misura in un
 processo nuovo. Il disco temporaneo e il carico della macchina influenzano i tempi.
 

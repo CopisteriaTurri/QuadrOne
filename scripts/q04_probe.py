@@ -15,12 +15,12 @@ def probe(width_mm, height_mm, block):
     width = round(width_mm * 300 / 25.4)
     height = round(height_mm * 300 / 25.4)
     pyvips.cache_set_max_mem(32 * 1024 * 1024)
-    start = time.perf_counter()
     xy = pyvips.Image.xyz(width, height)
     gradient = ((xy[0] + xy[1]) * (255 / (width + height - 2))).cast("uchar")
     rgb = gradient.bandjoin([gradient, gradient]).copy(interpretation="srgb")
     with tempfile.TemporaryDirectory(prefix="quadrone-sintetico-") as folder:
         path = Path(folder) / "gradiente.tif"
+        start = time.perf_counter()
         rgb.tiffsave(
             str(path),
             tile=True,
