@@ -35,7 +35,7 @@ def render(
     """
     if image.mode not in ("L", "RGB") or min(image.size) <= 0:
         raise ValueError("Sorgente RGB o L non vuota richiesta")
-    sheet, graphic = geometry.sheet, geometry.graphic
+    sheet, graphic = geometry.sheet, geometry.graphic.raster()
     if sheet.x0 != 0 or sheet.y0 != 0:
         raise ValueError("Origine del foglio non valida")
     width, height = mm_to_px(sheet.width), mm_to_px(sheet.height)
@@ -52,9 +52,7 @@ def render(
                 raise RenderCancelled()
             for x in range(width):
                 xm, ym = (x + 0.5) * 25.4 / 300, (y + 0.5) * 25.4 / 300
-                if not (
-                    graphic.x0 <= xm < graphic.x1 and graphic.y0 <= ym < graphic.y1
-                ):
+                if not (graphic.x0 <= x < graphic.x1 and graphic.y0 <= y < graphic.y1):
                     continue
                 coordinate = compose_coordinates(
                     transform,

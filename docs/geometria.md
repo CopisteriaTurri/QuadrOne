@@ -150,3 +150,7 @@ formati: prestazioni e memoria restano da misurare. Il disegno dei crocini non
 è interrompibile durante il suo svolgimento e il progresso misura solo le righe
 di composizione. Il profilo ICC viene conservato senza conversione; stampa
 fisica e resa cromatica restano da verificare.
+
+Il limite del grafico usa gli estremi raster assoluti di `Rect.raster()`;
+[confronto sintetico](q19/confronto.png): sorgente asimmetrica e risultato
+ruotato di 90 gradi, ingranditi senza interpolazione per mostrare i pixel.
