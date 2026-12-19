@@ -82,9 +82,6 @@ def open_image(path: str | Path, *, working_srgb: bool = False) -> OpenedImage:
                     oriented = oriented.convert(
                         "RGBA" if "transparency" in source.info else "RGB"
                     )
-                if "transparency" in source.info and oriented.mode in {"RGB", "L"}:
-                    alpha = oriented.convert("RGBA").getchannel("A")
-                    oriented.putalpha(alpha)
                 if profile is not None:
                     oriented.info["icc_profile"] = profile
                 else:

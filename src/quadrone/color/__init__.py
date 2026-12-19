@@ -23,6 +23,7 @@ def to_srgb(image: Image.Image) -> tuple[Image.Image, tuple[str, ...]]:
 
     Per RGB privo di profilo si assume sRGB con avviso. Il grigio senza
     caratterizzazione e le modalità diverse da RGB/RGBA/L/LA sono rifiutati.
+    Le trasparenze tRNS RGB e grigio diventano un canale alfa.
     Il profilo incorporato nei pixel restituiti descrive sempre l'uscita.
     """
     if image.mode not in {"RGB", "RGBA", "L", "LA"}:
@@ -30,7 +31,12 @@ def to_srgb(image: Image.Image) -> tuple[Image.Image, tuple[str, ...]]:
     profile = image.info.get("icc_profile")
     if "icc_profile" in image.info and profile is None:
         raise ColorError("Profilo ICC corrotto o incompleto")
-    alpha = image.getchannel("A") if image.mode in {"RGBA", "LA"} else None
+    if image.mode in {"RGBA", "LA"}:
+        alpha = image.getchannel("A")
+    elif "transparency" in image.info:
+        alpha = image.convert("RGBA").getchannel("A")
+    else:
+        alpha = None
     pixels = image.convert("L" if image.mode in {"L", "LA"} else "RGB")
     output = _SRGB_PROFILE
     warnings = ()

@@ -75,5 +75,6 @@ sRGB di lavoro ha data stabile: il medesimo profilo già associato ai pixel non
 viene trasformato una seconda volta. RGB senza ICC è assunto sRGB con avviso;
 il grigio senza ICC viene rifiutato perché non caratterizzato. La lettura
 predefinita conserva il comportamento Q10. `quadrone.color.to_srgb` offre la
-stessa conversione per immagini Pillow RGB/RGBA/L/LA a 8 bit; conserva alfa,
-non compone e richiede un ICC compatibile con i canali quando presente.
+stessa conversione per immagini Pillow RGB/RGBA/L/LA a 8 bit; conserva alfa
+e normalizza la trasparenza tRNS di RGB e grigio in un canale alfa; non
+compone e richiede un ICC compatibile con i canali quando presente.

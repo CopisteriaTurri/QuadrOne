@@ -66,3 +66,43 @@ def test_bad_profile_and_uncharacterized_gray(tmp_path):
     Image.new("L", (1, 1)).save(path)
     with pytest.raises(ImageReadError, match="Grigio"):
         open_image(path, working_srgb=True)
+
+
+def gray_profile():
+    """Profilo grigio sintetico dalla curva tonale del profilo sRGB generato."""
+    data = bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes())
+    data[16:20] = b"GRAY"
+    count = struct.unpack_from(">I", data, 128)[0]
+    for index in range(count):
+        offset = 132 + index * 12
+        if data[offset : offset + 4] == b"rTRC":
+            data[offset : offset + 4] = b"kTRC"
+            return bytes(data)
+    raise AssertionError("Curva ICC non trovata")
+
+
+@pytest.mark.parametrize(
+    "mode,transparent,opaque,profile",
+    [
+        ("RGB", (80, 120, 160), (10, 20, 30), gamma_profile()),
+        ("L", 80, 10, gray_profile()),
+    ],
+)
+def test_trns_preserved_directly_and_on_read(
+    tmp_path, mode, transparent, opaque, profile
+):
+    image = Image.new(mode, (2, 1))
+    image.putpixel((0, 0), transparent)
+    image.putpixel((1, 0), opaque)
+    image.info.update(transparency=transparent, icc_profile=profile)
+    converted, _ = to_srgb(image)
+    assert converted.mode == "RGBA"
+    assert [converted.getpixel((x, 0))[3] for x in range(2)] == [0, 255]
+    assert image.mode == mode
+    assert image.info["transparency"] == transparent
+    path = tmp_path / "trasparenza.png"
+    image.save(path, transparency=transparent, icc_profile=profile)
+    read = open_image(path, working_srgb=True)
+    assert read.image.getpixel((0, 0)) == (255, 255, 255)
+    assert read.image.getpixel((1, 0)) == converted.getpixel((1, 0))[:3]
+    assert "Trasparenza composta su bianco" in read.warnings
