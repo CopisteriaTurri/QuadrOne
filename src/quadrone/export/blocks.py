@@ -79,6 +79,8 @@ def write_blocks(blocks, destination, *, size, mode, profile, cancelled=None):
                 (296, 3, (2,)),
                 (34675, 7, profile),
             ]
+            if stream.tell() % 2:
+                stream.write(b"\x00")
             start = stream.tell()
             external = start + 2 + 12 * len(entries) + 4
             directory = bytearray(struct.pack("<H", len(entries)))
@@ -95,6 +97,8 @@ def write_blocks(blocks, destination, *, size, mode, profile, cancelled=None):
                 if len(raw) <= 4:
                     directory.extend(raw.ljust(4, b"\x00"))
                 else:
+                    if len(payload) % 2:
+                        payload.append(0)
                     directory.extend(struct.pack("<I", external + len(payload)))
                     payload.extend(raw)
             stream.write(directory + bytes(4) + payload)

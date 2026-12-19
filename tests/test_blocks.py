@@ -188,3 +188,35 @@ def test_export_sheet_single_partial_block(tmp_path, gray):
             actual.load()
             assert actual.mode == ("L" if gray else "RGB")
             assert actual.size == (47, 47)
+
+
+def test_tiff_directory_and_external_values_are_word_aligned(tmp_path):
+    import struct
+    import zlib
+
+    destination = tmp_path / "sintetico.tif"
+    with Image.new("RGB", (1, 1), (0, 0, 0)) as source:
+        image, _ = to_srgb(source)
+    with image:
+        # Il primo IFD sarebbe dispari senza padding.
+        assert len(zlib.compress(image.tobytes())) % 2 == 1
+        write_blocks(
+            iter([image]),
+            destination,
+            size=image.size,
+            mode="RGB",
+            profile=image.info["icc_profile"],
+        )
+        raw = destination.read_bytes()
+        offset = struct.unpack_from("<I", raw, 4)[0]
+        assert offset % 2 == 0
+        count = struct.unpack_from("<H", raw, offset)[0]
+        widths = {3: 2, 4: 4, 5: 8, 7: 1}
+        for index in range(count):
+            _, kind, length, value = struct.unpack_from(
+                "<HHII", raw, offset + 2 + 12 * index
+            )
+            if widths[kind] * length > 4:
+                assert value % 2 == 0
+        with Image.open(destination) as actual:
+            assert actual.tobytes() == image.tobytes()

@@ -121,3 +121,8 @@ le modalità e i due formati in processi nuovi. Usare
 `uv run --locked python scripts/q24_measure.py`, da un ambiente con `/proc`
 leggibile per i processi figli. La sandbox che nasconde `/proc` restituisce
 zero e rende la misura RSS dell'albero inutilizzabile.
+
+La review ha aggiunto l'allineamento TIFF su parola dell'IFD e di ogni valore
+esterno: rispetto alle dimensioni misurate sopra il file può contenere un byte
+di padding prima dell'IFD (e padding fra valori esterni di lunghezza dispari).
+I pixel e la compressione delle strisce restano identici.
