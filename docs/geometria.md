@@ -51,3 +51,16 @@ la qualità. Raddoppiare lo zoom della foto dimezza i PPI; lo zoom della vista
 e i metadati DPI non entrano nell'API. Per 1024² su 400×600 mm con Riempi
 senza riserva si ottengono 43,35 PPI e 6,92×. Non si valuta qui la qualità
 percettiva né l'effetto di interpolazione o generazione AI.
+
+## API Q14
+
+`quadrone.imaging.borders.original_coordinates` recupera coordinate sorgente
+valide anche oltre il fronte, oppure restituisce `None` per le lacune.
+`border_coordinates` riflette separatamente gli assi del foglio oltre il
+fronte esteso di `reserve_mm` (3 mm predefiniti, ammesso zero), poi applica
+l'inversa della trasformazione. Il chiamante deve garantire la copertura del
+rettangolo esteso tramite `fill`. La riflessione è periodica anche per bordi
+più larghi del fronte e combina entrambi gli assi agli angoli. Le coordinate
+sono continue: filtro, composizione automatica e scelta per lato restano Q16.
+I test usano centri di caselle numerate sintetiche e recupero su due lati;
+non costituiscono una verifica del renderer né della stampa fisica.
