@@ -133,3 +133,20 @@ separabile allineato alla sorgente è una approssimazione per rotazioni in
 riduzione, non un filtro isotropo esatto.
 [Confronto sintetico](q18/confronto.png): render unico, blocchi e differenza
 amplificati per mostrare i singoli pixel; il pannello differenza è nero.
+
+## API Q19
+
+`quadrone.imaging.render.render` compone un foglio Pillow RGB o L a 300 PPI:
+usa la trasformazione e Lanczos per fronte e bordi, lascia bianco il margine e
+applica i crocini neri opzionali. Accetta le impostazioni dei lati Q16 e la
+riserva; la sorgente deve coprire il supporto richiesto. Il callback `progress`
+riceve righe completate e totali; `cancelled` viene interrogato tra le righe
+e prima dei crocini e provoca `RenderCancelled`. Il chiamante conserva la
+proprietà della sorgente e deve chiudere il risultato. In caso di errore o
+annullamento il foglio temporaneo viene chiuso.
+
+È un riferimento Python interamente in memoria, non ottimizzato per grandi
+formati: prestazioni e memoria restano da misurare. Il disegno dei crocini non
+è interrompibile durante il suo svolgimento e il progresso misura solo le righe
+di composizione. Il profilo ICC viene conservato senza conversione; stampa
+fisica e resa cromatica restano da verificare.
