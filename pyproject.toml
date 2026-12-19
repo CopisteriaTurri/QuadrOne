@@ -14,7 +14,7 @@ dependencies = ["pillow==13.0.0"]
 [dependency-groups]
 dev = ["pytest==9.0.3", "ruff==0.17.7"]
 q03 = [
-    "numpy==2.3.3",
+    "numpy==2.5.5",
     "pillow==13.0.0",
     "pyside6-essentials==6.12.1",
     "pyvips[binary]==3.2.0",
