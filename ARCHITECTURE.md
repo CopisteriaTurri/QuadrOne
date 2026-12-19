@@ -58,6 +58,8 @@ ICC originale e avvisi. Gli otto orientamenti vengono normalizzati una volta;
 non resta il tag Orientation. RGB senza profilo produce un avviso sRGB;
 il grigio senza profilo resta non caratterizzato. ICC corrotti o incompatibili,
 modalità ambigue, profondità oltre 8 bit e sorgenti multiframe sono rifiutati.
+La profondità PNG è verificata nel campo IHDR prima della decodifica; un ICC
+presente ma scartato dal decoder come corrotto non è trattato come assente.
 Alfa e trasparenza palette sono composti su bianco prima del ricampionamento.
 La lettura è completa in memoria: rendering a blocchi e conversioni ICC restano
 alle rispettive issue. L'oggetto Pillow restituito è mutabile; il chiamante ne

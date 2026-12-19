@@ -37,12 +37,22 @@ def open_image(path: str | Path) -> OpenedImage:
                 bit != 8 for bit in source.tag_v2.get(258, (8,))
             ):
                 raise ImageReadError("Profondità TIFF non supportata")
+            if source.format == "PNG":
+                # IHDR conserva la profondità che Pillow può ridurre a 8 bit.
+                position = source.fp.tell()
+                source.fp.seek(24)
+                depth = source.fp.read(1)
+                source.fp.seek(position)
+                if depth == b"\x10":
+                    raise ImageReadError("Profondità PNG non supportata")
             original_size = (
                 (source.tag_v2[256], source.tag_v2[257])
                 if source.format == "TIFF"
                 else source.size
             )
             profile = source.info.get("icc_profile")
+            if "icc_profile" in source.info and profile is None:
+                raise ImageReadError("Profilo ICC corrotto o incompleto")
             warnings = []
             if profile is not None:
                 try:

@@ -93,3 +93,58 @@ def test_high_depth_tiff(tmp_path):
     Image.new("I;16", (3, 2), 1024).save(path)
     with pytest.raises(ImageReadError, match="Profondità"):
         open_image(path)
+
+
+def _png_chunk(kind, data):
+    import struct
+    import zlib
+
+    return (
+        struct.pack(">I", len(data))
+        + kind
+        + data
+        + struct.pack(">I", zlib.crc32(kind + data))
+    )
+
+
+@pytest.mark.parametrize("color_type,channels", [(2, 3), (6, 4), (4, 2)])
+def test_png_16_bit_rejected(tmp_path, color_type, channels):
+    import struct
+    import zlib
+
+    path = tmp_path / "profondo.png"
+    path.write_bytes(
+        b"\x89PNG\r\n\x1a\n"
+        + _png_chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 16, color_type, 0, 0, 0))
+        + _png_chunk(b"IDAT", zlib.compress(b"\0" + b"\x12\x34" * channels))
+        + _png_chunk(b"IEND", b"")
+    )
+    with pytest.raises(ImageReadError, match="Profondità PNG"):
+        open_image(path)
+
+
+def test_broken_png_iccp(tmp_path):
+    path = tmp_path / "profilo.png"
+    Image.new("RGB", (1, 1)).save(path)
+    data = path.read_bytes()
+    path.write_bytes(data[:33] + _png_chunk(b"iCCP", b"ICC\0\0non-zlib") + data[33:])
+    with pytest.raises(ImageReadError, match="ICC"):
+        open_image(path)
+
+
+def test_incomplete_jpeg_icc(tmp_path):
+    import struct
+
+    path = tmp_path / "profilo.jpg"
+    Image.new("RGB", (1, 1)).save(path)
+    data = path.read_bytes()
+    fragment = b"ICC_PROFILE\0\x01\x02frammento"
+    path.write_bytes(
+        data[:2]
+        + b"\xff\xe2"
+        + struct.pack(">H", len(fragment) + 2)
+        + fragment
+        + data[2:]
+    )
+    with pytest.raises(ImageReadError, match="ICC"):
+        open_image(path)
