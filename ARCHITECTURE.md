@@ -86,3 +86,11 @@ in `L` tramite un profilo ICC grigio configurabile. Il profilo predefinito usa
 la curva sRGB ed è provvisorio fino al collaudo CADlink. Il risultato porta il
 profilo di destinazione nei metadati Pillow; il salvataggio deve incorporarlo
 esplicitamente. La conversione opera interamente in memoria.
+
+## Scrittura Q22
+
+`quadrone.export.write_tiff` pubblica un TIFF Deflate RGB o monocanale a
+300 PPI, con ICC compatibile, tramite file temporaneo nella stessa directory.
+La codifica richiede un'immagine Pillow già interamente in memoria; il segnale
+di annullamento è verificato prima e dopo la codifica. Q23 valida il file
+prima della consegna; le garanzie di pubblicazione su NAS restano da verificare.

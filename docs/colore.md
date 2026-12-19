@@ -49,3 +49,17 @@ per salvarli occorre passarli esplicitamente a `save`. La conversione opera in
 memoria; scrittura TIFF e validazione di produzione sono demandate a Q22 e Q23.
 Restano necessarie la prova fisica e il confronto Photoshop secondo il
 protocollo CADlink; le mire sintetiche non li sostituiscono.
+
+## Scrittura Q22
+
+`quadrone.export.write_tiff` accetta immagini Pillow RGB o L a 8 bit con
+profilo ICC compatibile, scrive TIFF Deflate a 300 PPI in un file temporaneo
+nella directory di destinazione e lo pubblica con `os.replace` solo dopo la
+chiusura. Errori e annullamento prima della pubblicazione eliminano il file
+temporaneo; un file preesistente resta integro. La codifica Pillow opera sul
+composito già in memoria e non è interrompibile durante `save`; l'annullamento
+è controllato prima e dopo la codifica. Le garanzie di rinomina su NAS e la
+validazione prima della consegna restano da verificare in Q45 e Q23. Il
+profilo grigio predefinito resta provvisorio e richiede prova CADlink fisica.
+Il controllo indipendente con tifffile richiede `uv run --locked --group q03
+pytest tests/test_export.py`.
