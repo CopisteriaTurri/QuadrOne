@@ -36,3 +36,16 @@ RGB. Un grigio non caratterizzato richiede un profilo. Le immagini sono
 elaborate interamente in memoria; il rendering a blocchi e la scrittura TIFF
 finale restano alle rispettive issue. I test sintetici non sostituiscono la
 verifica visiva o la stampa fisica secondo il protocollo CADlink.
+
+## Conversione Q21
+
+`quadrone.color.to_gray` converte il composito RGB opaco nello spazio di lavoro
+sRGB dopo la composizione dei crocini, usando LittleCMS e producendo pixel a
+8 bit in modalità `L`. Il profilo ICC di destinazione è configurabile; quello
+predefinito è un profilo grigio provvisorio con curva tonale sRGB, generato dal
+profilo sRGB di lavoro. Non proviene da un campione di produzione e non è
+validato su CADlink. Il risultato conserva i byte ICC nei metadati Pillow;
+per salvarli occorre passarli esplicitamente a `save`. La conversione opera in
+memoria; scrittura TIFF e validazione di produzione sono demandate a Q22 e Q23.
+Restano necessarie la prova fisica e il confronto Photoshop secondo il
+protocollo CADlink; le mire sintetiche non li sostituiscono.
