@@ -2,8 +2,8 @@
 
 Avvio: `uv run --locked --group q03 python -m quadrone.ui`.
 La finestra parte senza documento. `Window.set_document(Recipe | None)` riceve
-una revisione immutabile e aggiorna stato e anteprima schematica. Non apre file:
-l'importazione è prevista in Q31. I controlli senza implementazione restano
+una revisione immutabile e aggiorna stato e anteprima schematica. L’apertura Q31 da dialogo o trascinamento mostra la sorgente orientata;
+le viste produttive restano previste nelle issue successive. I controlli senza implementazione restano
 disabilitati e i valori dimostrativi sono esplicitamente indicati.
 La navigazione fra Ritaglio, Fronte e Stampa resta disponibile; Ctrl+1 e Ctrl+2
 chiudono e ripristinano i pannelli. Le frecce cambiano vista con focus sulle schede.
@@ -29,3 +29,27 @@ navigazione Tab completa, monitor con DPI differenti e interazione del window ma
 Il prototipo Q05 resta separato per confronto storico. Nessun dispositivo o
 servizio esterno è collegato. Salvataggio, undo, export e modifica della ricetta
 saranno collegati dalle issue successive.
+
+## Apertura Q31
+
+Apri (Ctrl+O) e il drop di un singolo file locale usano il lettore Q10 con
+conversione sRGB. JPEG, PNG e TIFF sono i formati disponibili. La sostituzione
+avviene dopo decodifica e creazione dell’anteprima; errore e annullamento
+conservano documento e pixel precedenti. Lo stato riporta dimensioni dopo EXIF,
+avvisi di profilo e problemi di lettura. URL con host, percorsi UNC e drop multipli sono rifiutati prima della lettura.
+Il drop accetta esplicitamente solo CopyAction se offerta; Move senza Copy
+è rifiutato, così la sorgente non riceve il permesso di rimuovere l’originale.
+
+La QA precedente ora verifica anche dialogo con selezione simulata, EXIF 6,
+drop tramite eventi Qt, annullamento e file corrotto. Superata localmente Linux
+alle scale 100% e 150%; la medesima prova è configurata in CI Linux/Windows.
+Restano da provare il dialogo nativo e il trascinamento dal file manager reali.
+La lettura è sincrona e completa in memoria: file grandi possono bloccare la GUI.
+Le tre schede mostrano per ora la stessa sorgente, senza rendering produttivo.
+
+| Prima: stato vuoto 100% | Dopo: sorgente EXIF 150% |
+|---|---|
+| ![](q31/vuota.png) | ![](q31/aperta-150.png) |
+
+La QA include proposta Move con Copy e Move offerte, rifiuto Move-only e
+URL host/UNC con verifica di assenza di chiamate al lettore.
