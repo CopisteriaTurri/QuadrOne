@@ -4,12 +4,14 @@ import argparse
 import os
 from pathlib import Path
 
+from PIL.ImageQt import ImageQt
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDockWidget,
+    QFileDialog,
     QFormLayout,
     QLabel,
     QMainWindow,
@@ -21,12 +23,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from quadrone.core import Recipe
+from quadrone.core import Canvas, Recipe, Source
+from quadrone.imaging import ImageReadError, open_image
 
 
 class Preview(QWidget):
     mode = 0
     document = None
+    pixmap = None
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -36,7 +40,20 @@ class Preview(QWidget):
             painter.drawText(
                 self.rect(),
                 Qt.AlignmentFlag.AlignCenter,
-                "Nessun documento\nApertura immagini prevista in Q31",
+                "Nessun documento\nApri o trascina una immagine JPEG, PNG o TIFF",
+            )
+            painter.end()
+            return
+        if self.pixmap is not None:
+            fitted = self.pixmap.scaled(
+                self.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            painter.drawPixmap(
+                (self.width() - fitted.width()) // 2,
+                (self.height() - fitted.height()) // 2,
+                fitted,
             )
             painter.end()
             return
@@ -73,6 +90,7 @@ class Window(QMainWindow):
         super().__init__()
         self.setWindowTitle("QuadrOne · Studio di stampa")
         self.document = None
+        self.setAcceptDrops(True)
         self.resize(1200, 800)
         self.setMinimumSize(900, 600)
         toolbar = QToolBar("Progetto")
@@ -81,8 +99,15 @@ class Window(QMainWindow):
         toolbar.addWidget(QLabel("  QUADRONE    /    Documento     "))
         for name in ("Apri", "Salva progetto", "Annulla", "Ripristina", "Esporta TIFF"):
             button = QPushButton(name)
-            button.setEnabled(False)
-            button.setToolTip("Funzione prevista nelle milestone successive")
+            button.setEnabled(name == "Apri")
+            if name == "Apri":
+                button.clicked.connect(self.choose_image)
+                button.setShortcut("Ctrl+O")
+            button.setToolTip(
+                "Apri una immagine"
+                if name == "Apri"
+                else "Funzione prevista nelle milestone successive"
+            )
             toolbar.addWidget(button)
         center = QWidget()
         layout = QVBoxLayout(center)
@@ -93,7 +118,10 @@ class Window(QMainWindow):
         self.preview = Preview()
         layout.addWidget(self.preview, 1)
         layout.addWidget(
-            QLabel("Anteprima schematica · Rendering previsto nelle issue successive")
+            QLabel(
+                "Anteprima sorgente · Ritaglio e simulazione stampa "
+                "nelle issue successive"
+            )
         )
         self.setCentralWidget(center)
         self.tabs.currentChanged.connect(self.change_mode)
@@ -164,10 +192,63 @@ class Window(QMainWindow):
             QDockWidget { padding: 8px; }
         """)
 
+    def choose_image(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Apri immagine", "", "Immagini (*.jpg *.jpeg *.png *.tif *.tiff)"
+        )
+        if path:
+            self.open_source(path)
+
+    def open_source(self, path):
+        """Pubblica il nuovo documento soltanto dopo decodifica e anteprima."""
+        self.statusBar().showMessage("Apertura immagine…")
+        try:
+            opened = open_image(path, working_srgb=True)
+            try:
+                width, height = opened.image.size
+                pixmap = QPixmap.fromImage(ImageQt(opened.image))
+                if pixmap.isNull():
+                    raise ValueError("Anteprima non disponibile")
+                document = Recipe(Source(str(path), width, height), Canvas(400, 600))
+                warnings = opened.warnings
+            finally:
+                opened.image.close()
+        except (ImageReadError, OSError, ValueError):
+            self.statusBar().showMessage(
+                "Impossibile aprire l'immagine: file non leggibile o non supportato. "
+                "Il documento precedente è conservato."
+            )
+            return False
+        self.set_document(document)
+        self.preview.pixmap = pixmap
+        self.preview.update()
+        if warnings:
+            self.statusBar().showMessage(
+                self.statusBar().currentMessage() + " | " + "; ".join(warnings)
+            )
+        return True
+
+    @staticmethod
+    def drop_path(mime):
+        urls = mime.urls()
+        if len(urls) == 1 and urls[0].isLocalFile():
+            return urls[0].toLocalFile()
+        return None
+
+    def dragEnterEvent(self, event):
+        if self.drop_path(event.mimeData()):
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        path = self.drop_path(event.mimeData())
+        if path and self.open_source(path):
+            event.acceptProposedAction()
+
     def set_document(self, document: Recipe | None):
         """Riceve una revisione immutabile; nessun I/O o modifica implicita."""
         self.document = document
         self.preview.document = document
+        self.preview.pixmap = None
         self.tabs.setEnabled(True)
         message = "Nessun documento"
         if document is not None:
@@ -226,6 +307,77 @@ def main():
                 raise RuntimeError(
                     'QA fallita: window.grab().save(str(args.qa / f"{name}.png"))'
                 )
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        from PIL import Image
+        from PySide6.QtCore import QMimeData, QPointF, QUrl
+        from PySide6.QtGui import QDragEnterEvent, QDropEvent
+
+        with TemporaryDirectory() as temporary:
+            sample = Path(temporary) / "campione.jpg"
+            image = Image.new("RGB", (120, 80), "#dda06b")
+            image.paste("#466e79", (0, 0, 60, 40))
+            exif = Image.Exif()
+            exif[274] = 6
+            image.save(sample, exif=exif)
+            with patch.object(
+                QFileDialog, "getOpenFileName", return_value=(str(sample), "")
+            ):
+                window.choose_image()
+            if not (window.document.source.width_px == 80):
+                raise RuntimeError("QA Q31 fallita")
+            if not (window.document.source.height_px == 120):
+                raise RuntimeError("QA Q31 fallita")
+            if not (window.preview.pixmap.size().width() == 80):
+                raise RuntimeError("QA Q31 fallita")
+            document = window.document
+            pixmap = window.preview.pixmap
+            broken = Path(temporary) / "corrotto.jpg"
+            broken.write_bytes(b"non immagine")
+            if not (not window.open_source(broken)):
+                raise RuntimeError("QA Q31 fallita")
+            if window.document is not document:
+                raise RuntimeError("QA Q31 fallita")
+            if window.preview.pixmap is not pixmap:
+                raise RuntimeError("QA Q31 fallita")
+            with patch.object(QFileDialog, "getOpenFileName", return_value=("", "")):
+                window.choose_image()
+            if window.document is not document:
+                raise RuntimeError("QA Q31 fallita")
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(str(sample))])
+            drag = QDragEnterEvent(
+                window.rect().center(),
+                Qt.DropAction.CopyAction,
+                mime,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            QApplication.sendEvent(window, drag)
+            if not (drag.isAccepted()):
+                raise RuntimeError("QA Q31 fallita")
+            drop = QDropEvent(
+                QPointF(window.rect().center()),
+                Qt.DropAction.CopyAction,
+                mime,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            QApplication.sendEvent(window, drop)
+            if not (drop.isAccepted()):
+                raise RuntimeError("QA Q31 fallita")
+            if not (window.document is not document):
+                raise RuntimeError("QA Q31 fallita")
+            QTest.qWait(50)
+            if not (window.grab().save(str(args.qa / "aperta.png"))):
+                raise RuntimeError("QA Q31 fallita")
+            mime.setUrls([QUrl("https://example.invalid/campione.jpg")])
+            if window.drop_path(mime) is not None:
+                raise RuntimeError("QA Q31 fallita")
+            mime.setUrls([QUrl.fromLocalFile(str(sample))] * 2)
+            if window.drop_path(mime) is not None:
+                raise RuntimeError("QA Q31 fallita")
         for dock in window.docks:
             dock.toggleViewAction().trigger()
             if not (dock.isHidden()):

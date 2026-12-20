@@ -134,6 +134,7 @@ per riga. La sorgente Pillow resta decodificata integralmente in memoria.
 ## Finestra Q30
 
 `quadrone.ui` carica Qt solo all'avvio esplicito tramite `python -m quadrone.ui`.
-La shell riceve `Recipe | None` con `Window.set_document`, senza I/O. Lo stato
+La shell riceve `Recipe | None` con `Window.set_document`, senza I/O. Q31 collega dialogo e drop al lettore Q10: decodifica sRGB e
+anteprima vengono preparate prima di sostituire il documento. Lo stato
 vuoto è esplicito; le azioni future sono disabilitate. Le viste schematiche e la
 navigazione non modificano la ricetta. Prove e limiti in `docs/q30-desktop.md`.
