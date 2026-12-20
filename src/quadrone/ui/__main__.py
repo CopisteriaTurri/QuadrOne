@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from PIL.ImageQt import ImageQt
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -32,6 +32,78 @@ class Preview(QWidget):
     document = None
     pixmap = None
 
+    def __init__(self):
+        super().__init__()
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.zoom = 1.0
+        self.pan = QPointF()
+        self.space = False
+        self.drag = None
+
+    def fit_view(self):
+        self.zoom = 1.0
+        self.pan = QPointF()
+        self.update()
+
+    def zoom_at(self, position, factor):
+        if self.document is None:
+            return
+        previous = self.zoom
+        self.zoom = max(0.1, min(20.0, previous * factor))
+        center = QPointF(self.rect().center())
+        self.pan = (
+            position - center - (position - center - self.pan) * (self.zoom / previous)
+        )
+        self.update()
+
+    def wheelEvent(self, event):
+        self.zoom_at(event.position(), 1.2 ** (event.angleDelta().y() / 120))
+        event.accept()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Space:
+            self.space = True
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event):
+        if event.key() == Qt.Key.Key_Space and not event.isAutoRepeat():
+            self.space = False
+            self.drag = None
+            self.unsetCursor()
+        else:
+            super().keyReleaseEvent(event)
+
+    def focusOutEvent(self, event):
+        self.space = False
+        self.drag = None
+        self.unsetCursor()
+        super().focusOutEvent(event)
+
+    def mousePressEvent(self, event):
+        if self.space and event.button() == Qt.MouseButton.LeftButton:
+            self.drag = event.position()
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self.drag is not None:
+            self.pan += event.position() - self.drag
+            self.drag = event.position()
+            self.update()
+        else:
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self.drag = None
+        self.setCursor(
+            Qt.CursorShape.OpenHandCursor if self.space else Qt.CursorShape.ArrowCursor
+        )
+        super().mouseReleaseEvent(event)
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor("#181a1d"))
@@ -44,6 +116,10 @@ class Preview(QWidget):
             )
             painter.end()
             return
+        center = QPointF(self.rect().center())
+        painter.translate(center + self.pan)
+        painter.scale(self.zoom, self.zoom)
+        painter.translate(-center)
         if self.pixmap is not None:
             fitted = self.pixmap.scaled(
                 self.size(),
@@ -117,6 +193,9 @@ class Window(QMainWindow):
         layout.addWidget(self.tabs)
         self.preview = Preview()
         layout.addWidget(self.preview, 1)
+        fit = QPushButton("Adatta vista")
+        fit.clicked.connect(self.preview.fit_view)
+        layout.addWidget(fit)
         layout.addWidget(
             QLabel(
                 "Anteprima sorgente · Ritaglio e simulazione stampa "
@@ -260,6 +339,7 @@ class Window(QMainWindow):
         self.document = document
         self.preview.document = document
         self.preview.pixmap = None
+        self.preview.fit_view()
         self.tabs.setEnabled(True)
         message = "Nessun documento"
         if document is not None:
@@ -342,6 +422,37 @@ def main():
                 raise RuntimeError("QA Q31 fallita")
             if not (window.preview.pixmap.size().width() == 80):
                 raise RuntimeError("QA Q31 fallita")
+            # La navigazione modifica soltanto coordinate locali alla vista.
+            from PySide6.QtCore import QPoint
+
+            original = window.document
+            anchor = QPointF(35, 45)
+            center = QPointF(window.preview.rect().center())
+            window.preview.zoom_at(anchor, 2)
+            mapped = center + window.preview.pan + (anchor - center) * 2
+            if (mapped - anchor).manhattanLength() > 0.001:
+                raise RuntimeError("QA Q32: ancoraggio cursore")
+            window.preview.setFocus()
+            QTest.keyPress(window.preview, Qt.Key.Key_Space)
+            QTest.mousePress(
+                window.preview, Qt.MouseButton.LeftButton, pos=QPoint(40, 40)
+            )
+            QTest.mouseMove(window.preview, QPoint(70, 60))
+            QTest.mouseRelease(
+                window.preview, Qt.MouseButton.LeftButton, pos=QPoint(70, 60)
+            )
+            QTest.keyRelease(window.preview, Qt.Key.Key_Space)
+            if window.preview.pan == anchor - center - (anchor - center) * 2:
+                raise RuntimeError("QA Q32: pan")
+            window.grab().save(str(args.qa / "navigata.png"))
+            window.preview.fit_view()
+            if window.preview.zoom != 1 or not window.preview.pan.isNull():
+                raise RuntimeError("QA Q32: Adatta")
+            if (
+                window.document is not original
+                or window.preview.document is not original
+            ):
+                raise RuntimeError("QA Q32: ricetta alterata")
             document = window.document
             pixmap = window.preview.pixmap
             broken = Path(temporary) / "corrotto.jpg"
