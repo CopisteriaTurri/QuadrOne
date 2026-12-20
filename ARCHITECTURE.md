@@ -130,3 +130,10 @@ prima di `os.replace` sullo stesso filesystem. Errori e annullamento eliminano
 il temporaneo senza modificare una destinazione esistente. L'annullamento si
 controlla anche tra le strisce della rilettura; il renderer mantiene avanzamento
 per riga. La sorgente Pillow resta decodificata integralmente in memoria.
+
+## Finestra Q30
+
+`quadrone.ui` carica Qt solo all'avvio esplicito tramite `python -m quadrone.ui`.
+La shell riceve `Recipe | None` con `Window.set_document`, senza I/O. Lo stato
+vuoto è esplicito; le azioni future sono disabilitate. Le viste schematiche e la
+navigazione non modificano la ricetta. Prove e limiti in `docs/q30-desktop.md`.
