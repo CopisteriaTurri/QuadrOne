@@ -231,7 +231,6 @@ class Window(QMainWindow):
                     ("Larghezza", 400, " mm"),
                     ("Altezza", 600, " mm"),
                     ("Spessore", 20, " mm"),
-                    ("Zoom vista", 75, " %"),
                 ):
                     control = QSpinBox()
                     control.setRange(1, 2000)
