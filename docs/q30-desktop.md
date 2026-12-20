@@ -53,3 +53,24 @@ Le tre schede mostrano per ora la stessa sorgente, senza rendering produttivo.
 
 La QA include proposta Move con Copy e Move offerte, rifiuto Move-only e
 URL host/UNC con verifica di assenza di chiamate al lettore.
+
+## Navigazione Q32
+
+La rotella ingrandisce la vista attorno al cursore (da 0,1× a 20× rispetto
+all'adattamento). Spazio e trascinamento sinistro spostano la vista;
+«Adatta vista» ripristina scala e posizione complete. Aprire un nuovo documento
+ripristina la navigazione. Le coordinate restano nel widget, fuori dalla ricetta.
+La scala foto resta disabilitata; il controllo dimostrativo «Zoom vista» è rimosso.
+
+QA Qt offscreen Linux superata a 100% e 150%: ancoraggio, spazio e drag,
+Adatta e identità della ricetta prima/dopo. La suite del motore verifica l'export;
+il comando export desktop non è ancora collegato, quindi non è disponibile
+una prova TIFF end-to-end dalla GUI. Restano display fisico, rotella reale e Windows.
+
+| Adatta 100% | Navigazione 150% |
+|---|---|
+| ![](q32/adatta.png) | ![](q32/navigata-150.png) |
+
+La regressione `tests/test_navigation.py`, eseguita nel job nativo CI alle due
+scale, invia eventi rotella, spazio/drag, focus-out e click su Adatta. Confronta
+i byte del rendering sintetico del motore prima, durante e dopo navigazione.

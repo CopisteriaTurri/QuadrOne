@@ -55,9 +55,12 @@ jobs:
           QT_SCALE_FACTOR: '1'
         run: |
           uv run --locked --group q03 python -m quadrone.ui --qa q30-100
+          uv run --locked --group q03 pytest tests/test_navigation.py
 
       - name: Verificare finestra Q30 a 150%
         env:
           QT_QPA_PLATFORM: offscreen
           QT_SCALE_FACTOR: '1.5'
-        run: uv run --locked --group q03 python -m quadrone.ui --qa q30-150
+        run: |
+          uv run --locked --group q03 python -m quadrone.ui --qa q30-150
+          uv run --locked --group q03 pytest tests/test_navigation.py
