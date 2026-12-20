@@ -231,18 +231,29 @@ class Window(QMainWindow):
     @staticmethod
     def drop_path(mime):
         urls = mime.urls()
-        if len(urls) == 1 and urls[0].isLocalFile():
-            return urls[0].toLocalFile()
-        return None
+        if len(urls) != 1 or not urls[0].isLocalFile() or urls[0].host():
+            return None
+        path = urls[0].toLocalFile()
+        if path.replace("\\", "/").startswith("//"):
+            return None
+        return path
 
     def dragEnterEvent(self, event):
-        if self.drop_path(event.mimeData()):
-            event.acceptProposedAction()
+        event.ignore()
+        if event.possibleActions() & Qt.DropAction.CopyAction and self.drop_path(
+            event.mimeData()
+        ):
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
 
     def dropEvent(self, event):
+        event.ignore()
+        if not (event.possibleActions() & Qt.DropAction.CopyAction):
+            return
         path = self.drop_path(event.mimeData())
         if path and self.open_source(path):
-            event.acceptProposedAction()
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
 
     def set_document(self, document: Recipe | None):
         """Riceve una revisione immutabile; nessun I/O o modifica implicita."""
@@ -378,6 +389,58 @@ def main():
             mime.setUrls([QUrl.fromLocalFile(str(sample))] * 2)
             if window.drop_path(mime) is not None:
                 raise RuntimeError("QA Q31 fallita")
+        # Una proposta Move non deve mai autorizzare la rimozione dell'originale.
+        for actions, accepted in (
+            (Qt.DropAction.CopyAction | Qt.DropAction.MoveAction, True),
+            (Qt.DropAction.MoveAction, False),
+        ):
+            mime.setUrls([QUrl.fromLocalFile("/campione-sintetico.png")])
+            drag = QDragEnterEvent(
+                window.rect().center(),
+                actions,
+                mime,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            drop = QDropEvent(
+                QPointF(window.rect().center()),
+                actions,
+                mime,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            for event, handler in (
+                (drag, window.dragEnterEvent),
+                (drop, window.dropEvent),
+            ):
+                event.setDropAction(Qt.DropAction.MoveAction)
+                with patch.object(window, "open_source", return_value=True) as reader:
+                    handler(event)
+                    if event.isAccepted() != accepted:
+                        raise RuntimeError("QA: negoziazione azione drop")
+                    if accepted and event.dropAction() != Qt.DropAction.CopyAction:
+                        raise RuntimeError("QA: drop deve essere CopyAction")
+                    if not accepted and reader.called:
+                        raise RuntimeError("QA: Move senza Copy non deve leggere")
+        for url in (
+            QUrl("file://server.example.invalid/share/sample.png"),
+            QUrl.fromLocalFile("//server.example.invalid/share/sample.png"),
+            QUrl.fromLocalFile(r"\\server.example.invalid\share\sample.png"),
+        ):
+            mime.setUrls([url])
+            drop = QDropEvent(
+                QPointF(window.rect().center()),
+                Qt.DropAction.CopyAction,
+                mime,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            with patch.object(window, "open_source") as reader:
+                window.dropEvent(drop)
+                if drop.isAccepted() or reader.called:
+                    raise RuntimeError(
+                        "QA: URL host/UNC deve essere rifiutato prima di I/O"
+                    )
         for dock in window.docks:
             dock.toggleViewAction().trigger()
             if not (dock.isHidden()):

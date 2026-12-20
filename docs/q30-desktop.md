@@ -36,7 +36,9 @@ Apri (Ctrl+O) e il drop di un singolo file locale usano il lettore Q10 con
 conversione sRGB. JPEG, PNG e TIFF sono i formati disponibili. La sostituzione
 avviene dopo decodifica e creazione dell’anteprima; errore e annullamento
 conservano documento e pixel precedenti. Lo stato riporta dimensioni dopo EXIF,
-avvisi di profilo e problemi di lettura. URL remoti e drop multipli sono rifiutati.
+avvisi di profilo e problemi di lettura. URL con host, percorsi UNC e drop multipli sono rifiutati prima della lettura.
+Il drop accetta esplicitamente solo CopyAction se offerta; Move senza Copy
+è rifiutato, così la sorgente non riceve il permesso di rimuovere l’originale.
 
 La QA precedente ora verifica anche dialogo con selezione simulata, EXIF 6,
 drop tramite eventi Qt, annullamento e file corrotto. Superata localmente Linux
@@ -48,3 +50,6 @@ Le tre schede mostrano per ora la stessa sorgente, senza rendering produttivo.
 | Prima: stato vuoto 100% | Dopo: sorgente EXIF 150% |
 |---|---|
 | ![](q31/vuota.png) | ![](q31/aperta-150.png) |
+
+La QA include proposta Move con Copy e Move offerte, rifiuto Move-only e
+URL host/UNC con verifica di assenza di chiamate al lettore.
