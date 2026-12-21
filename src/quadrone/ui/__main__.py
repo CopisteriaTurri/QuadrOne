@@ -6,12 +6,13 @@ from dataclasses import replace
 from pathlib import Path
 
 from PIL.ImageQt import ImageQt
-from PySide6.QtCore import QPointF, QSignalBlocker, Qt
+from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDockWidget,
+    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QLabel,
@@ -25,10 +26,13 @@ from PySide6.QtWidgets import (
 )
 
 from quadrone.core import Canvas, Preset, Recipe, Source
+from quadrone.core.geometry import geometry
+from quadrone.core.transform import fill, to_sheet
 from quadrone.imaging import ImageReadError, open_image
 
 
 class Preview(QWidget):
+    moved = Signal(float, float)
     mode = 0
     document = None
     pixmap = None
@@ -84,7 +88,7 @@ class Preview(QWidget):
         super().focusOutEvent(event)
 
     def mousePressEvent(self, event):
-        if self.space and event.button() == Qt.MouseButton.LeftButton:
+        if self.document is not None and event.button() == Qt.MouseButton.LeftButton:
             self.drag = event.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
         else:
@@ -92,7 +96,12 @@ class Preview(QWidget):
 
     def mouseMoveEvent(self, event):
         if self.drag is not None:
-            self.pan += event.position() - self.drag
+            delta = event.position() - self.drag
+            if self.space:
+                self.pan += delta
+            elif self.pixmap is not None:
+                factor = self.sheet_scale() * self.zoom
+                self.moved.emit(delta.x() / factor, delta.y() / factor)
             self.drag = event.position()
             self.update()
         else:
@@ -104,6 +113,13 @@ class Preview(QWidget):
             Qt.CursorShape.OpenHandCursor if self.space else Qt.CursorShape.ArrowCursor
         )
         super().mouseReleaseEvent(event)
+
+    def sheet_scale(self):
+        canvas = self.document.canvas
+        return min(
+            self.width() / (canvas.width_mm + 80),
+            self.height() / (canvas.height_mm + 80),
+        )
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -122,16 +138,20 @@ class Preview(QWidget):
         painter.scale(self.zoom, self.zoom)
         painter.translate(-center)
         if self.pixmap is not None:
-            fitted = self.pixmap.scaled(
-                self.size(),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            painter.drawPixmap(
-                (self.width() - fitted.width()) // 2,
-                (self.height() - fitted.height()) // 2,
-                fitted,
-            )
+            front = geometry(self.document.canvas, self.document.sides).front
+            factor = self.sheet_scale()
+            painter.translate(self.width() / 2, self.height() / 2)
+            painter.scale(factor, factor)
+            painter.translate(-(front.x0 + front.x1) / 2, -(front.y0 + front.y1) / 2)
+            painter.save()
+            transform = self.document.transform
+            painter.translate(transform.x_mm, transform.y_mm)
+            painter.rotate(transform.rotation_deg)
+            painter.scale(transform.scale_mm_per_px, transform.scale_mm_per_px)
+            painter.drawPixmap(0, 0, self.pixmap)
+            painter.restore()
+            painter.setPen(QColor("#67d6ce"))
+            painter.drawRect(QRectF(front.x0, front.y0, front.width, front.height))
             painter.end()
             return
         area = self.rect().adjusted(65, 50, -65, -50)
@@ -193,6 +213,7 @@ class Window(QMainWindow):
             self.tabs.addTab(name)
         layout.addWidget(self.tabs)
         self.preview = Preview()
+        self.preview.moved.connect(self.move_photo)
         layout.addWidget(self.preview, 1)
         fit = QPushButton("Adatta vista")
         fit.clicked.connect(self.preview.fit_view)
@@ -216,6 +237,22 @@ class Window(QMainWindow):
             content = QWidget()
             form = QFormLayout(content)
             if title == "Strumenti":
+                self.photo_zoom = QDoubleSpinBox()
+                self.photo_zoom.setRange(1, 20)
+                self.photo_zoom.setSingleStep(0.1)
+                self.photo_zoom.setPrefix("× ")
+                self.rotation = QDoubleSpinBox()
+                self.rotation.setRange(-180, 180)
+                self.rotation.setSuffix(" °")
+                self.rotation.setSingleStep(1)
+                self.reset_crop = QPushButton("Reset ritaglio")
+                self.reset_crop.clicked.connect(self.reset_photo)
+                self.photo_zoom.valueChanged.connect(self.edit_photo)
+                self.rotation.valueChanged.connect(self.edit_photo)
+                form.addRow("Scala foto", self.photo_zoom)
+                form.addRow("Rotazione", self.rotation)
+                form.addRow(self.reset_crop)
+
                 for name in (
                     "Foto / ritaglio",
                     "Navigazione vista",
@@ -301,6 +338,42 @@ class Window(QMainWindow):
             QToolBar { spacing: 6px; padding: 8px; }
             QDockWidget { padding: 8px; }
         """)
+
+    def reset_photo(self):
+        for control in (self.photo_zoom, self.rotation):
+            blocker = QSignalBlocker(control)
+            control.setValue(1 if control is self.photo_zoom else 0)
+            del blocker
+        if self.document is not None:
+            front = geometry(self.document.canvas, self.document.sides).front
+            self.document = replace(
+                self.document, transform=fill(self.document.source, front)
+            )
+            self.preview.document = self.document
+            self.preview.update()
+
+    def move_photo(self, dx, dy):
+        self.edit_photo(dx=dx, dy=dy)
+
+    def edit_photo(self, value=None, *, dx=0, dy=0):
+        if self.document is None:
+            return
+        doc = self.document
+        front = geometry(doc.canvas, doc.sides).front
+        cx, cy = to_sheet(
+            doc.transform, doc.source.width_px / 2, doc.source.height_px / 2
+        )
+        transform = fill(
+            doc.source,
+            front,
+            rotation_deg=self.rotation.value(),
+            zoom=self.photo_zoom.value(),
+            offset_x_mm=cx - (front.x0 + front.x1) / 2 + dx,
+            offset_y_mm=cy - (front.y0 + front.y1) / 2 + dy,
+        )
+        self.document = replace(doc, transform=transform)
+        self.preview.document = self.document
+        self.preview.update()
 
     def sync_format(self):
         for control in self.format_controls:
@@ -393,6 +466,12 @@ class Window(QMainWindow):
                 "Il documento precedente è conservato."
             )
             return False
+        document = replace(
+            document,
+            transform=fill(
+                document.source, geometry(document.canvas, document.sides).front
+            ),
+        )
         self.set_document(document)
         self.preview.pixmap = pixmap
         self.preview.update()
@@ -435,6 +514,23 @@ class Window(QMainWindow):
         self.sync_format()
         self.preview.document = document
         self.preview.pixmap = None
+        for control in (self.photo_zoom, self.rotation, self.reset_crop):
+            control.setEnabled(document is not None)
+        if document is not None:
+            front = geometry(document.canvas, document.sides).front
+            minimum = fill(
+                document.source, front, rotation_deg=document.transform.rotation_deg
+            )
+            for control, value in (
+                (
+                    self.photo_zoom,
+                    document.transform.scale_mm_per_px / minimum.scale_mm_per_px,
+                ),
+                (self.rotation, document.transform.rotation_deg),
+            ):
+                blocker = QSignalBlocker(control)
+                control.setValue(value)
+                del blocker
         self.preview.fit_view()
         self.tabs.setEnabled(True)
         self.pending_format.clear()
