@@ -7,9 +7,10 @@ import pytest
 
 pytest.importorskip("PySide6")
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtTest import QTest
 from PySide6.QtGui import QPixmap
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+
 from quadrone.core import Canvas, Recipe, Source
 from quadrone.core.geometry import geometry
 from quadrone.core.transform import fill, to_sheet, to_source
