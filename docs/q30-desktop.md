@@ -74,3 +74,30 @@ una prova TIFF end-to-end dalla GUI. Restano display fisico, rotella reale e Win
 La regressione `tests/test_navigation.py`, eseguita nel job nativo CI alle due
 scale, invia eventi rotella, spazio/drag, focus-out e click su Adatta. Confronta
 i byte del rendering sintetico del motore prima, durante e dopo navigazione.
+
+## Formato Q33
+
+Con un documento aperto, Formato offre i cinque preset in cm e la voce
+Personalizzato. Larghezza e altezza accettano mm interi positivi (1–100000);
+Invio o l'uscita dal campo confermano il valore. Lo zero digitato è rifiutato
+senza modificare il formato precedente. «Inverti lati» scambia esattamente le
+misure della ricetta, inclusi eventuali decimali già presenti. L'editing di un
+solo lato conserva l'altro valore senza arrotondarlo nella ricetta.
+Ogni modifica produce una nuova ricetta; sorgente, trasformazione, bordi e
+uscita restano conservati, così come i pixel e la navigazione dell'anteprima.
+Il rendering del ritaglio secondo formato resta previsto in Q34.
+
+`tests/test_format.py` verifica cinque preset, 305×407 da tastiera, zero da
+tastiera su entrambi i campi, doppia inversione e conservazione dei decimali.
+Eseguito offscreen Linux a 100% e 150%, insieme alla QA desktop precedente.
+Restano da verificare display fisico, input nativo Windows e DPI misti.
+
+| Formato personalizzato 100% | Formato personalizzato 150% |
+|---|---|
+| ![](q33/formato-100.png) | ![](q33/formato-150.png) |
+
+La conferma di un valore digitato è distinta dalla sola variazione del valore
+mostrato: digitare 400 sopra una misura preesistente di 400,5 applica 400 alla
+ricetta. Il semplice cambio di focus e lo zero rifiutato conservano invece il
+valore esatto. Le regressioni coprono entrambe le dimensioni. La barra di stato
+mantiene dimensioni sorgente, modalità colore e PPI anche dopo preset e inversione.

@@ -2,10 +2,11 @@
 
 import argparse
 import os
+from dataclasses import replace
 from pathlib import Path
 
 from PIL.ImageQt import ImageQt
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, QSignalBlocker, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from quadrone.core import Canvas, Recipe, Source
+from quadrone.core import Canvas, Preset, Recipe, Source
 from quadrone.imaging import ImageReadError, open_image
 
 
@@ -227,11 +228,42 @@ class Window(QMainWindow):
                     form.addRow(button)
                 form.addRow(QLabel("Spazio + trascina: vista\nStrumenti dimostrativi"))
             else:
-                for name, value, suffix in (
-                    ("Larghezza", 400, " mm"),
-                    ("Altezza", 600, " mm"),
-                    ("Spessore", 20, " mm"),
-                ):
+                self.presets = QComboBox()
+                self.presets.addItem("Personalizzato", None)
+                for preset in Preset:
+                    self.presets.addItem(
+                        preset.value.replace("x", " × ") + " cm", preset
+                    )
+                self.presets.currentIndexChanged.connect(self.select_format)
+                self.width_mm = QSpinBox()
+                self.height_mm = QSpinBox()
+                self.pending_format = {}
+                for control in (self.width_mm, self.height_mm):
+                    control.setRange(1, 100000)
+                    control.setSuffix(" mm")
+                    control.setKeyboardTracking(False)
+                    control.lineEdit().textEdited.connect(
+                        lambda text, axis=control: self.format_typed(axis, text)
+                    )
+                    control.editingFinished.connect(
+                        lambda axis=control: self.confirm_format(axis)
+                    )
+                    control.valueChanged.connect(
+                        lambda value, axis=control: self.edit_format(axis, value)
+                    )
+                self.swap_format = QPushButton("Inverti lati")
+                self.swap_format.clicked.connect(self.invert_format)
+                self.format_controls = [
+                    self.presets,
+                    self.width_mm,
+                    self.height_mm,
+                    self.swap_format,
+                ]
+                form.addRow("Formato", self.presets)
+                form.addRow("Larghezza", self.width_mm)
+                form.addRow("Altezza", self.height_mm)
+                form.addRow(self.swap_format)
+                for name, value, suffix in (("Spessore", 20, " mm"),):
                     control = QSpinBox()
                     control.setRange(1, 2000)
                     control.setValue(value)
@@ -269,6 +301,70 @@ class Window(QMainWindow):
             QToolBar { spacing: 6px; padding: 8px; }
             QDockWidget { padding: 8px; }
         """)
+
+    def sync_format(self):
+        for control in self.format_controls:
+            control.setEnabled(self.document is not None)
+        if self.document is None:
+            return
+        canvas = self.document.canvas
+        blockers = [QSignalBlocker(c) for c in self.format_controls]
+        self.width_mm.setValue(round(canvas.width_mm))
+        self.height_mm.setValue(round(canvas.height_mm))
+        selected = 0
+        for index, preset in enumerate(Preset, 1):
+            target = Canvas.from_preset(preset)
+            if sorted((canvas.width_mm, canvas.height_mm)) == sorted(
+                (target.width_mm, target.height_mm)
+            ):
+                selected = index
+        self.presets.setCurrentIndex(selected)
+        del blockers
+
+    def apply_format(self, canvas):
+        if self.document is None:
+            return
+        self.document = replace(self.document, canvas=canvas)
+        self.preview.document = self.document
+        self.sync_format()
+        self.update_status()
+        self.preview.update()
+
+    def select_format(self, index):
+        preset = self.presets.itemData(index)
+        if preset is not None:
+            self.apply_format(Canvas.from_preset(preset))
+
+    def format_typed(self, control, text):
+        # Ricordare l'input esplicito anche se coincide con il valore mostrato.
+        try:
+            value = int(text.removesuffix(control.suffix()).strip())
+        except ValueError:
+            value = 0
+        self.pending_format[control] = (
+            value if control.minimum() <= value <= control.maximum() else None
+        )
+
+    def confirm_format(self, control):
+        value = self.pending_format.pop(control, None)
+        if value is not None:
+            self.edit_format(control, value)
+
+    def edit_format(self, control, value):
+        if self.document is None:
+            return
+        canvas = self.document.canvas
+        self.apply_format(
+            replace(
+                canvas,
+                **{"width_mm" if control is self.width_mm else "height_mm": value},
+            )
+        )
+
+    def invert_format(self):
+        if self.document is not None:
+            canvas = self.document.canvas
+            self.apply_format(Canvas(canvas.height_mm, canvas.width_mm))
 
     def choose_image(self):
         path, _ = QFileDialog.getOpenFileName(
@@ -336,12 +432,19 @@ class Window(QMainWindow):
     def set_document(self, document: Recipe | None):
         """Riceve una revisione immutabile; nessun I/O o modifica implicita."""
         self.document = document
+        self.sync_format()
         self.preview.document = document
         self.preview.pixmap = None
         self.preview.fit_view()
         self.tabs.setEnabled(True)
+        self.pending_format.clear()
+        self.update_status()
+        self.preview.update()
+
+    def update_status(self):
         message = "Nessun documento"
-        if document is not None:
+        if self.document is not None:
+            document = self.document
             source, canvas = document.source, document.canvas
             message = (
                 f"{source.width_px} × {source.height_px} px | "
