@@ -95,3 +95,9 @@ Restano da verificare display fisico, input nativo Windows e DPI misti.
 | Formato personalizzato 100% | Formato personalizzato 150% |
 |---|---|
 | ![](q33/formato-100.png) | ![](q33/formato-150.png) |
+
+La conferma di un valore digitato è distinta dalla sola variazione del valore
+mostrato: digitare 400 sopra una misura preesistente di 400,5 applica 400 alla
+ricetta. Il semplice cambio di focus e lo zero rifiutato conservano invece il
+valore esatto. Le regressioni coprono entrambe le dimensioni. La barra di stato
+mantiene dimensioni sorgente, modalità colore e PPI anche dopo preset e inversione.

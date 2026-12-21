@@ -47,3 +47,38 @@ def test_format_events(tmp_path):
     window.invert_format()
     assert window.document == original
     window.close()
+
+
+def test_explicit_rounded_value_and_status():
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    app.processEvents()
+    original = Recipe(Source("sintetico", 600, 800), Canvas(400.5, 600.25))
+    window.set_document(original)
+    for control in (window.width_mm, window.height_mm):
+        control.setFocus()
+        QTest.keyClick(control, Qt.Key.Key_Tab)
+    assert window.document == original
+    for control in (window.width_mm, window.height_mm):
+        control.setFocus()
+        control.selectAll()
+        QTest.keyClicks(control, "0")
+        QTest.keyClick(control, Qt.Key.Key_Return)
+        assert window.document == original
+    for control, value, expected in (
+        (window.width_mm, "400", Canvas(400, 600.25)),
+        (window.height_mm, "600", Canvas(400, 600)),
+    ):
+        control.setFocus()
+        control.selectAll()
+        QTest.keyClicks(control, value)
+        QTest.keyClick(control, Qt.Key.Key_Return)
+        assert window.document.canvas == expected
+    for operation in (lambda: window.presets.setCurrentIndex(1), window.invert_format):
+        operation()
+        status = window.statusBar().currentMessage()
+        assert "600 × 800 px" in status
+        assert "RGB" in status
+        assert "300 PPI" in status
+    window.close()

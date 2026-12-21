@@ -237,10 +237,17 @@ class Window(QMainWindow):
                 self.presets.currentIndexChanged.connect(self.select_format)
                 self.width_mm = QSpinBox()
                 self.height_mm = QSpinBox()
+                self.pending_format = {}
                 for control in (self.width_mm, self.height_mm):
                     control.setRange(1, 100000)
                     control.setSuffix(" mm")
                     control.setKeyboardTracking(False)
+                    control.lineEdit().textEdited.connect(
+                        lambda text, axis=control: self.format_typed(axis, text)
+                    )
+                    control.editingFinished.connect(
+                        lambda axis=control: self.confirm_format(axis)
+                    )
                     control.valueChanged.connect(
                         lambda value, axis=control: self.edit_format(axis, value)
                     )
@@ -320,15 +327,28 @@ class Window(QMainWindow):
         self.document = replace(self.document, canvas=canvas)
         self.preview.document = self.document
         self.sync_format()
-        self.statusBar().showMessage(
-            f"{canvas.width_mm:g} × {canvas.height_mm:g} mm · 300 PPI uscita"
-        )
+        self.update_status()
         self.preview.update()
 
     def select_format(self, index):
         preset = self.presets.itemData(index)
         if preset is not None:
             self.apply_format(Canvas.from_preset(preset))
+
+    def format_typed(self, control, text):
+        # Ricordare l'input esplicito anche se coincide con il valore mostrato.
+        try:
+            value = int(text.removesuffix(control.suffix()).strip())
+        except ValueError:
+            value = 0
+        self.pending_format[control] = (
+            value if control.minimum() <= value <= control.maximum() else None
+        )
+
+    def confirm_format(self, control):
+        value = self.pending_format.pop(control, None)
+        if value is not None:
+            self.edit_format(control, value)
 
     def edit_format(self, control, value):
         if self.document is None:
@@ -417,8 +437,14 @@ class Window(QMainWindow):
         self.preview.pixmap = None
         self.preview.fit_view()
         self.tabs.setEnabled(True)
+        self.pending_format.clear()
+        self.update_status()
+        self.preview.update()
+
+    def update_status(self):
         message = "Nessun documento"
-        if document is not None:
+        if self.document is not None:
+            document = self.document
             source, canvas = document.source, document.canvas
             message = (
                 f"{source.width_px} × {source.height_px} px | "
