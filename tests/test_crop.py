@@ -1,8 +1,14 @@
 """Ritaglio sintetico: coordinate fisiche, riserva e reset."""
 
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 
 pytest.importorskip("PySide6")
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QApplication
 from quadrone.core import Canvas, Recipe, Source
 from quadrone.core.geometry import geometry
@@ -20,7 +26,14 @@ def test_crop_controls_and_reserve():
     window.set_document(recipe)
     assert window.document == recipe
     window.photo_zoom.setValue(2)
-    window.move_photo(2, 3)
+    window.show()
+    app.processEvents()
+    window.preview.pixmap = QPixmap(600, 800)
+    before = window.document.transform
+    QTest.mousePress(window.preview, Qt.MouseButton.LeftButton, pos=QPoint(100, 100))
+    QTest.mouseMove(window.preview, QPoint(105, 107))
+    QTest.mouseRelease(window.preview, Qt.MouseButton.LeftButton, pos=QPoint(105, 107))
+    assert window.document.transform != before
     center = to_sheet(window.document.transform, 300, 400)
     window.rotation.setValue(35)
     assert to_sheet(window.document.transform, 300, 400) == pytest.approx(center)
