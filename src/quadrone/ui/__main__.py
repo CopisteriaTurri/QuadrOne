@@ -384,14 +384,32 @@ class Window(QMainWindow):
         cx, cy = to_sheet(
             doc.transform, doc.source.width_px / 2, doc.source.height_px / 2
         )
+        old = doc.transform
+        minimum = fill(doc.source, front, rotation_deg=old.rotation_deg)
+        zoom = old.scale_mm_per_px / minimum.scale_mm_per_px
+        angle = old.rotation_deg
+        if self.sender() is self.photo_zoom:
+            zoom = self.photo_zoom.value()
+        elif self.sender() is self.rotation:
+            angle = self.rotation.value()
         transform = fill(
             doc.source,
             front,
-            rotation_deg=self.rotation.value(),
-            zoom=self.photo_zoom.value(),
+            rotation_deg=angle,
+            zoom=max(1, zoom),
             offset_x_mm=cx - (front.x0 + front.x1) / 2 + dx,
             offset_y_mm=cy - (front.y0 + front.y1) / 2 + dy,
         )
+        if zoom < 1:
+            x, y = to_sheet(
+                transform, doc.source.width_px / 2, doc.source.height_px / 2
+            )
+            transform = replace(
+                transform,
+                scale_mm_per_px=transform.scale_mm_per_px * zoom,
+                x_mm=x + (transform.x_mm - x) * zoom,
+                y_mm=y + (transform.y_mm - y) * zoom,
+            )
         self.document = replace(doc, transform=transform)
         self.preview.document = self.document
         self.preview.update()
@@ -421,6 +439,16 @@ class Window(QMainWindow):
         self.document = replace(self.document, canvas=canvas)
         self.preview.document = self.document
         self.sync_format()
+        minimum = fill(
+            self.document.source,
+            geometry(canvas, self.document.sides).front,
+            rotation_deg=self.document.transform.rotation_deg,
+        )
+        blocker = QSignalBlocker(self.photo_zoom)
+        self.photo_zoom.setValue(
+            self.document.transform.scale_mm_per_px / minimum.scale_mm_per_px
+        )
+        del blocker
         self.update_status()
         self.preview.update()
 

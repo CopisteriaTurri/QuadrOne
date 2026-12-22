@@ -73,3 +73,35 @@ def test_drag_preserves_exact_model_after_format(zoom):
     assert window.preview.document == window.document
     window.close()
     app.processEvents()
+
+
+def test_independent_controls_preserve_precision():
+    from dataclasses import replace
+
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    r = Recipe(Source("sintetico", 600, 800), Canvas(400, 600))
+    front = geometry(r.canvas, r.sides).front
+    w.set_document(
+        replace(r, transform=fill(r.source, front, zoom=1.23456, rotation_deg=12.3456))
+    )
+    w.photo_zoom.setValue(2)
+    assert w.document.transform.rotation_deg == 12.3456
+    w.set_document(
+        replace(r, transform=fill(r.source, front, zoom=1.23456, rotation_deg=12.3456))
+    )
+    w.rotation.setValue(25)
+    minimum = fill(r.source, front, rotation_deg=25)
+    assert (
+        w.document.transform.scale_mm_per_px / minimum.scale_mm_per_px
+        == pytest.approx(1.23456)
+    )
+    w.apply_format(Canvas(300, 400))
+    minimum = fill(
+        r.source, geometry(w.document.canvas, r.sides).front, rotation_deg=25
+    )
+    assert w.photo_zoom.value() == pytest.approx(
+        w.document.transform.scale_mm_per_px / minimum.scale_mm_per_px, abs=0.005
+    )
+    w.close()
+    app.processEvents()
