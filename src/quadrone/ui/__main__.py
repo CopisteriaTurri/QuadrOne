@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL.ImageQt import ImageQt
 from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTabBar,
     QToolBar,
@@ -25,15 +26,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from quadrone.core import Canvas, Preset, Recipe, Source
+from quadrone.core import BorderMode, Canvas, Preset, Recipe, Source
 from quadrone.core.geometry import geometry
 from quadrone.core.quality import quality
-from quadrone.core.transform import fill, to_sheet
+from quadrone.core.transform import fill, to_sheet, to_source
 from quadrone.imaging import ImageReadError, open_image
+from quadrone.imaging.composition import Border, compose_coordinates
 
 
 class Preview(QWidget):
     moved = Signal(float, float)
+    sampled = Signal(object)
+    picking = False
     mode = 0
     document = None
     pixmap = None
@@ -90,6 +94,18 @@ class Preview(QWidget):
         super().focusOutEvent(event)
 
     def mousePressEvent(self, event):
+        if self.picking and self.document is not None and self.pixmap is not None:
+            center = QPointF(self.rect().center())
+            point = (event.position() - center - self.pan) / self.zoom
+            front = geometry(self.document.canvas, self.document.sides).front
+            x = point.x() / self.sheet_scale() + (front.x0 + front.x1) / 2
+            y = point.y() / self.sheet_scale() + (front.y0 + front.y1) / 2
+            sx, sy = to_source(self.document.transform, x, y)
+            if 0 <= sx < self.pixmap.width() and 0 <= sy < self.pixmap.height():
+                color = self.pixmap.toImage().pixelColor(int(sx), int(sy))
+                self.sampled.emit((color.red(), color.green(), color.blue()))
+            event.accept()
+            return
         if self.document is not None and event.button() == Qt.MouseButton.LeftButton:
             self.drag = event.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
@@ -123,6 +139,53 @@ class Preview(QWidget):
             self.height() / (canvas.height_mm + 80),
         )
 
+    def border_preview(self):
+        """Aperçu ridotto con le coordinate globali del compositore Q16."""
+        settings = self.document.borders
+        key = (self.document, self.pixmap.cacheKey())
+        if getattr(self, "border_cache_key", None) == key:
+            return self.border_cache
+        area = geometry(self.document.canvas, self.document.sides).graphic
+        width = 180
+        height = max(1, round(width * area.height / area.width))
+        height = min(height, 260)
+        image = QImage(width, height, QImage.Format.Format_RGB32)
+        source = self.pixmap.toImage()
+        sides = {
+            side: Border(
+                settings.effective(side).value,
+                settings.color
+                if settings.effective(side) == BorderMode.SOLID
+                else None,
+            )
+            for side in ("top", "right", "bottom", "left")
+        }
+        for y in range(height):
+            for x in range(width):
+                try:
+                    sample = compose_coordinates(
+                        self.document.transform,
+                        (source.width(), source.height()),
+                        geometry(self.document.canvas, self.document.sides).front,
+                        area.x0 + (x + 0.5) * area.width / width,
+                        area.y0 + (y + 0.5) * area.height / height,
+                        sides=sides,
+                        reserve_mm=settings.reserve_mm,
+                    )
+                    if len(sample) == 3:
+                        color = QColor(*sample)
+                    else:
+                        color = source.pixelColor(
+                            min(source.width() - 1, max(0, int(sample[0]))),
+                            min(source.height() - 1, max(0, int(sample[1]))),
+                        )
+                except ValueError:
+                    color = QColor("#a64050")
+                image.setPixelColor(x, y, color)
+        self.border_cache_key = key
+        self.border_cache = image
+        return image
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor("#181a1d"))
@@ -152,6 +215,25 @@ class Preview(QWidget):
             painter.scale(transform.scale_mm_per_px, transform.scale_mm_per_px)
             painter.drawPixmap(0, 0, self.pixmap)
             painter.restore()
+            area = geometry(self.document.canvas, self.document.sides).graphic
+            painter.drawImage(
+                QRectF(area.x0, area.y0, area.width, area.height), self.border_preview()
+            )
+            settings = self.document.borders
+            if self.guides_visible:
+                pen = QPen(QColor("#b89aff"))
+                pen.setCosmetic(True)
+                pen.setStyle(Qt.PenStyle.DashLine)
+                painter.setPen(pen)
+                offset = settings.reserve_mm
+                painter.drawRect(
+                    QRectF(
+                        front.x0 - offset,
+                        front.y0 - offset,
+                        front.width + 2 * offset,
+                        front.height + 2 * offset,
+                    )
+                )
             if self.guides_visible:
                 guides = geometry(self.document.canvas, self.document.sides)
                 for rect, color in (
@@ -241,6 +323,7 @@ class Window(QMainWindow):
         layout.addWidget(self.tabs)
         self.preview = Preview()
         self.preview.moved.connect(self.move_photo)
+        self.preview.sampled.connect(self.sample_border)
         layout.addWidget(self.preview, 1)
         fit = QPushButton("Adatta vista")
         fit.clicked.connect(self.preview.fit_view)
@@ -335,8 +418,46 @@ class Window(QMainWindow):
                     control.setEnabled(False)
                     self.document_controls.append(control)
                     form.addRow(name, control)
+                self.border_mode = QComboBox()
+                for label, mode in (
+                    ("Automatico", BorderMode.AUTO),
+                    ("Specchio", BorderMode.MIRROR),
+                    ("Estendi pixel", BorderMode.EXTEND),
+                    ("Tinta", BorderMode.SOLID),
+                ):
+                    self.border_mode.addItem(label, mode)
+                self.border_mode.currentIndexChanged.connect(self.edit_borders)
+                form.addRow("Bordi globali", self.border_mode)
+                self.border_sides = {}
+                for edge, label in (
+                    ("top", "Alto"),
+                    ("right", "Destra"),
+                    ("bottom", "Basso"),
+                    ("left", "Sinistra"),
+                ):
+                    control = QComboBox()
+                    control.addItem("Globale", None)
+                    for i in range(self.border_mode.count()):
+                        control.addItem(
+                            self.border_mode.itemText(i), self.border_mode.itemData(i)
+                        )
+                    control.currentIndexChanged.connect(self.edit_borders)
+                    self.border_sides[edge] = control
+                    form.addRow(label, control)
+                self.border_offset = QDoubleSpinBox()
+                self.border_offset.setRange(0, 30)
+                self.border_offset.setSuffix(" mm")
+                self.border_offset.setValue(3)
+                self.border_offset.valueChanged.connect(self.edit_borders)
+                form.addRow("Originale conservato", self.border_offset)
+                self.border_pick = QPushButton("Campiona tinta dalla foto")
+                self.border_pick.setCheckable(True)
+                self.border_pick.toggled.connect(self.pick_border)
+                form.addRow(self.border_pick)
+                self.border_reset = QPushButton("Ripristina tutti al globale")
+                self.border_reset.clicked.connect(self.reset_borders)
+                form.addRow(self.border_reset)
                 for name, values in (
-                    ("Bordi", ["Specchio", "Tinta"]),
                     ("Qualità", ["Lanczos"]),
                     ("Colore", ["RGB", "Grigio"]),
                     ("Crocini", ["Automatico", "Nero", "Bianco"]),
@@ -347,7 +468,10 @@ class Window(QMainWindow):
                     self.document_controls.append(control)
                     form.addRow(name, control)
                 form.addRow(QLabel("Valori dimostrativi\nAnteprima non produttiva"))
-            dock.setWidget(content)
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(content)
+            dock.setWidget(scroll)
             self.addDockWidget(side, dock)
             self.docks.append(dock)
             action = dock.toggleViewAction()
@@ -374,7 +498,12 @@ class Window(QMainWindow):
         if self.document is not None:
             front = geometry(self.document.canvas, self.document.sides).front
             self.document = replace(
-                self.document, transform=fill(self.document.source, front)
+                self.document,
+                transform=fill(
+                    self.document.source,
+                    front,
+                    reserve_mm=self.document.borders.reserve_mm,
+                ),
             )
             self.preview.document = self.document
             self.update_status()
@@ -385,11 +514,17 @@ class Window(QMainWindow):
         doc = self.document
         old = doc.transform
         front = geometry(doc.canvas, doc.sides).front
-        minimum = fill(doc.source, front, rotation_deg=old.rotation_deg)
+        minimum = fill(
+            doc.source,
+            front,
+            rotation_deg=old.rotation_deg,
+            reserve_mm=doc.borders.reserve_mm,
+        )
         cx, cy = to_sheet(old, doc.source.width_px / 2, doc.source.height_px / 2)
         bounded = fill(
             doc.source,
             front,
+            reserve_mm=doc.borders.reserve_mm,
             rotation_deg=old.rotation_deg,
             zoom=max(1, old.scale_mm_per_px / minimum.scale_mm_per_px),
             offset_x_mm=cx - (front.x0 + front.x1) / 2 + dx,
@@ -412,7 +547,12 @@ class Window(QMainWindow):
             doc.transform, doc.source.width_px / 2, doc.source.height_px / 2
         )
         old = doc.transform
-        minimum = fill(doc.source, front, rotation_deg=old.rotation_deg)
+        minimum = fill(
+            doc.source,
+            front,
+            rotation_deg=old.rotation_deg,
+            reserve_mm=doc.borders.reserve_mm,
+        )
         zoom = old.scale_mm_per_px / minimum.scale_mm_per_px
         angle = old.rotation_deg
         if self.sender() is self.photo_zoom:
@@ -422,6 +562,7 @@ class Window(QMainWindow):
         transform = fill(
             doc.source,
             front,
+            reserve_mm=doc.borders.reserve_mm,
             rotation_deg=angle,
             zoom=max(1, zoom),
             offset_x_mm=cx - (front.x0 + front.x1) / 2 + dx,
@@ -470,6 +611,7 @@ class Window(QMainWindow):
             self.document.source,
             geometry(canvas, self.document.sides).front,
             rotation_deg=self.document.transform.rotation_deg,
+            reserve_mm=self.document.borders.reserve_mm,
         )
         blocker = QSignalBlocker(self.photo_zoom)
         self.photo_zoom.setValue(
@@ -477,6 +619,90 @@ class Window(QMainWindow):
         )
         del blocker
         self.update_status()
+        self.preview.update()
+
+    def pick_border(self, enabled):
+        self.preview.picking = enabled
+        self.preview.setCursor(
+            Qt.CursorShape.CrossCursor if enabled else Qt.CursorShape.ArrowCursor
+        )
+
+    def sample_border(self, color):
+        if self.document is None:
+            return
+        self.document = replace(
+            self.document,
+            borders=replace(self.document.borders, color=color, mode=BorderMode.SOLID),
+        )
+        self.border_pick.setChecked(False)
+        self.sync_borders()
+        self.preview.document = self.document
+        self.preview.update()
+
+    def sync_borders(self):
+        controls = [
+            self.border_mode,
+            self.border_offset,
+            self.border_pick,
+            self.border_reset,
+            *self.border_sides.values(),
+        ]
+        for control in controls:
+            control.setEnabled(self.document is not None)
+        if self.document is None:
+            self.border_pick.setChecked(False)
+            return
+        settings = self.document.borders
+        for control, value in [
+            (self.border_mode, self.border_mode.findData(settings.mode)),
+            *[
+                (c, c.findData(dict(settings.overrides).get(side)))
+                for side, c in self.border_sides.items()
+            ],
+        ]:
+            blocker = QSignalBlocker(control)
+            control.setCurrentIndex(value)
+            del blocker
+        blocker = QSignalBlocker(self.border_offset)
+        self.border_offset.setValue(settings.reserve_mm)
+        del blocker
+        self.border_pick.setText("Campiona tinta · #%02x%02x%02x" % settings.color)
+
+    def reset_borders(self):
+        if self.document is not None:
+            self.document = replace(
+                self.document, borders=replace(self.document.borders, overrides=())
+            )
+            self.sync_borders()
+            self.preview.document = self.document
+            self.preview.update()
+
+    def edit_borders(self, *_):
+        if self.document is None:
+            return
+        settings = replace(
+            self.document.borders,
+            mode=BorderMode(self.border_mode.currentData()),
+            reserve_mm=self.border_offset.value(),
+            overrides=tuple(
+                (side, BorderMode(c.currentData()))
+                for side, c in self.border_sides.items()
+                if c.currentData() is not None
+            ),
+        )
+        old = self.document
+        transform = old.transform
+        if settings.reserve_mm != old.borders.reserve_mm:
+            front = geometry(old.canvas, old.sides).front
+            transform = fill(
+                old.source,
+                front,
+                rotation_deg=transform.rotation_deg,
+                reserve_mm=settings.reserve_mm,
+            )
+        self.document = replace(old, borders=settings, transform=transform)
+        self.update_status()
+        self.preview.document = self.document
         self.preview.update()
 
     def select_format(self, index):
@@ -588,6 +814,7 @@ class Window(QMainWindow):
         """Riceve una revisione immutabile; nessun I/O o modifica implicita."""
         self.document = document
         self.sync_format()
+        self.sync_borders()
         self.preview.document = document
         self.preview.pixmap = None
         for control in (self.photo_zoom, self.rotation, self.reset_crop):
@@ -595,7 +822,10 @@ class Window(QMainWindow):
         if document is not None:
             front = geometry(document.canvas, document.sides).front
             minimum = fill(
-                document.source, front, rotation_deg=document.transform.rotation_deg
+                document.source,
+                front,
+                rotation_deg=document.transform.rotation_deg,
+                reserve_mm=document.borders.reserve_mm,
             )
             for control, value in (
                 (

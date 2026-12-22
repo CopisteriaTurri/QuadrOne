@@ -134,3 +134,21 @@ un cambio formato e quando il fattore relativo supera l'intervallo mostrato
 dal controllo. I valori arrotondati dei campi non vengono riletti per spostare
 la foto. Con un formato che richiederebbe una scala maggiore, il drag conserva
 la scala esistente; Reset ripristina esplicitamente la copertura con riserva.
+
+## Bordi Q36
+
+Bordi globali, quattro override, offset e contagocce sono operativi. I dock
+scorrono quando i controlli superano l'altezza disponibile. La tinta campionata
+è indicata anche in esadecimale. Le impostazioni sono nella ricetta e lo zoom
+vista non le modifica. Dettagli e limiti del campionamento in [UI](ui.md).
+
+Confronti sintetici Qt offscreen (100% e 150%):
+
+| Globale | Offset 8 mm | Tinta campionata |
+|---|---|---|
+| ![](qa/q36/globale-1.png) | ![](qa/q36/offset-1.png) | ![](qa/q36/tinta-1.png) |
+| ![](qa/q36/globale-1.5.png) | ![](qa/q36/offset-1.5.png) | ![](qa/q36/tinta-1.5.png) |
+
+Prova con eventi Qt: offset, click contagocce dopo zoom/pan, override e
+ripristino globale. Restano display fisici, input nativo Windows e DPI misti.
+Nessuna stampa o destinazione esterna coinvolta.

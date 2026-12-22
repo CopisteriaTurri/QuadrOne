@@ -138,3 +138,12 @@ La shell riceve `Recipe | None` con `Window.set_document`, senza I/O. Q31 colleg
 anteprima vengono preparate prima di sostituire il documento. Lo stato
 vuoto è esplicito; le azioni future sono disabilitate. Le viste schematiche e la
 navigazione non modificano la ricetta. Prove e limiti in `docs/q30-desktop.md`.
+
+## Bordi Q36
+
+`Recipe.borders` contiene `BorderSettings` immutabile: modalità globale, tinta
+RGB sRGB, riserva in mm e override per lato. La UI risolve le modalità effettive
+prima di invocare `compose_coordinates`; la preview ridotta conserva lo stesso
+spazio foglio del compositore. I campi modalità storici di `Sides` restano
+compatibili per i chiamanti esistenti. Il collegamento dell'export GUI resta
+alle issue successive.

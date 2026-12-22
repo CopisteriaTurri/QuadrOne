@@ -117,9 +117,40 @@ class PrintOptions:
 
 
 @dataclass(frozen=True)
+class BorderSettings:
+    """Modalità globale e override espliciti; offset in mm di originale conservato."""
+
+    mode: BorderMode = BorderMode.AUTO
+    color: tuple[int, int, int] = (255, 255, 255)
+    reserve_mm: float = 3.0
+    overrides: tuple[tuple[str, BorderMode], ...] = ()
+
+    def __post_init__(self):
+        if not isinstance(self.mode, BorderMode):
+            raise ValueError("Modalità globale non valida")
+        if not isfinite(self.reserve_mm) or not 0 <= self.reserve_mm <= 30:
+            raise ValueError("Offset compreso fra 0 e 30 mm richiesto")
+        if len(self.color) != 3 or any(
+            type(v) is not int or not 0 <= v <= 255 for v in self.color
+        ):
+            raise ValueError("Tinta RGB richiesta")
+        names = [name for name, mode in self.overrides]
+        if len(set(names)) != len(names) or any(
+            name not in ("top", "right", "bottom", "left")
+            or not isinstance(mode, BorderMode)
+            for name, mode in self.overrides
+        ):
+            raise ValueError("Override dei lati non valido")
+
+    def effective(self, side: str) -> BorderMode:
+        return dict(self.overrides).get(side, self.mode)
+
+
+@dataclass(frozen=True)
 class Recipe:
     source: Source
     canvas: Canvas
     transform: Transform = field(default_factory=Transform)
     sides: Sides = field(default_factory=Sides)
     output: PrintOptions = field(default_factory=PrintOptions)
+    borders: BorderSettings = field(default_factory=BorderSettings)
