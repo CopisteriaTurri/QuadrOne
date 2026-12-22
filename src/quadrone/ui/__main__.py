@@ -226,7 +226,10 @@ class Window(QMainWindow):
                 else "Funzione prevista nelle milestone successive"
             )
             toolbar.addWidget(button)
-        guides = toolbar.addAction("Guide: griglia, sicurezza, fianchi, risvolto")
+        guides = toolbar.addAction("Guide")
+        guides.setToolTip("Griglia, sicurezza, fianchi e risvolto")
+        self.addAction(guides)
+        guides.setShortcut("Ctrl+G")
         guides.setCheckable(True)
         guides.setChecked(True)
         guides.toggled.connect(self.toggle_guides)
@@ -374,7 +377,7 @@ class Window(QMainWindow):
                 self.document, transform=fill(self.document.source, front)
             )
             self.preview.document = self.document
-            self.preview.update()
+            self.update_status()
 
     def move_photo(self, dx, dy):
         if self.document is None:
@@ -674,6 +677,22 @@ def main():
             not in window.statusBar().currentMessage()
         ):
             raise RuntimeError("QA: qualità aggiornata durante il gesto")
+        if (
+            f"× {expected.enlargement:.2f} ingrandimento"
+            not in window.statusBar().currentMessage()
+        ):
+            raise RuntimeError("QA: fattore aggiornato durante gesto")
+        window.reset_photo()
+        reset_metrics = quality(window.document.transform)
+        reset_status = window.statusBar().currentMessage()
+        if reset_metrics == expected or any(
+            value not in reset_status
+            for value in (
+                f"{reset_metrics.effective_ppi:.1f} PPI effettivi",
+                f"× {reset_metrics.enlargement:.2f} ingrandimento",
+            )
+        ):
+            raise RuntimeError("QA: reset aggiorna entrambe le metriche")
         status = window.statusBar().currentMessage()
         window.preview.zoom_at(QPointF(100, 100), 1.2)
         if status != window.statusBar().currentMessage():

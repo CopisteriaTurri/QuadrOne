@@ -26,3 +26,7 @@ Confronti sintetici a finestra 900×600: [100% con guide](qa/q35/100-True.png),
 [100% senza guide](qa/q35/100-False.png), [150% con guide](qa/q35/150-True.png)
 e [150% senza guide](qa/q35/150-False.png). QA offscreen: nessuna prova su
 monitor fisico o stampa; le viste restano l'anteprima sorgente descritta in Q30.
+
+Il comando Guide dispone della scorciatoia Ctrl+G, disponibile anche quando
+la barra mostra il menu di overflow a 900 px. Reset ritaglio aggiorna subito
+sia i PPI effettivi sia il fattore di ingrandimento.
