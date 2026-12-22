@@ -50,3 +50,26 @@ def test_crop_controls_and_reserve():
     assert window.preview.document == recipe
     window.close()
     app.processEvents()
+
+
+@pytest.mark.parametrize("zoom", [0.4, 1.23456, 35])
+def test_drag_preserves_exact_model_after_format(zoom):
+    from dataclasses import replace
+
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    source = Source("sintetico", 600, 800)
+    recipe = Recipe(source, Canvas(400, 600))
+    front = geometry(recipe.canvas, recipe.sides).front
+    transform = fill(source, front, zoom=max(1, zoom), rotation_deg=12.3456)
+    transform = replace(
+        transform, scale_mm_per_px=transform.scale_mm_per_px * min(1, zoom)
+    )
+    window.set_document(replace(recipe, transform=transform))
+    window.apply_format(Canvas(300, 400))
+    window.move_photo(1, 1)
+    assert window.document.transform.scale_mm_per_px == transform.scale_mm_per_px
+    assert window.document.transform.rotation_deg == transform.rotation_deg
+    assert window.preview.document == window.document
+    window.close()
+    app.processEvents()

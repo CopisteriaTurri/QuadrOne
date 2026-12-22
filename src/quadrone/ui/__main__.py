@@ -353,7 +353,28 @@ class Window(QMainWindow):
             self.preview.update()
 
     def move_photo(self, dx, dy):
-        self.edit_photo(dx=dx, dy=dy)
+        if self.document is None:
+            return
+        doc = self.document
+        old = doc.transform
+        front = geometry(doc.canvas, doc.sides).front
+        minimum = fill(doc.source, front, rotation_deg=old.rotation_deg)
+        cx, cy = to_sheet(old, doc.source.width_px / 2, doc.source.height_px / 2)
+        bounded = fill(
+            doc.source,
+            front,
+            rotation_deg=old.rotation_deg,
+            zoom=max(1, old.scale_mm_per_px / minimum.scale_mm_per_px),
+            offset_x_mm=cx - (front.x0 + front.x1) / 2 + dx,
+            offset_y_mm=cy - (front.y0 + front.y1) / 2 + dy,
+        )
+        bx, by = to_sheet(bounded, doc.source.width_px / 2, doc.source.height_px / 2)
+        self.document = replace(
+            doc,
+            transform=replace(old, x_mm=old.x_mm + bx - cx, y_mm=old.y_mm + by - cy),
+        )
+        self.preview.document = self.document
+        self.preview.update()
 
     def edit_photo(self, value=None, *, dx=0, dy=0):
         if self.document is None:

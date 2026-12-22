@@ -128,3 +128,9 @@ Restano input/display fisici Windows, DPI misti e verifica di stampa.
 | Reset 150% | Rotazione 150% |
 |---|---|
 | ![](q34/reset-1.5.png) | ![](q34/rotazione-1.5.png) |
+
+Il trascinamento conserva esattamente scala e angolo del modello, anche dopo
+un cambio formato e quando il fattore relativo supera l'intervallo mostrato
+dal controllo. I valori arrotondati dei campi non vengono riletti per spostare
+la foto. Con un formato che richiederebbe una scala maggiore, il drag conserva
+la scala esistente; Reset ripristina esplicitamente la copertura con riserva.
