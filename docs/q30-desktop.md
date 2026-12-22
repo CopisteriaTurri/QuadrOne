@@ -101,3 +101,36 @@ mostrato: digitare 400 sopra una misura preesistente di 400,5 applica 400 alla
 ricetta. Il semplice cambio di focus e lo zero rifiutato conservano invece il
 valore esatto. Le regressioni coprono entrambe le dimensioni. La barra di stato
 mantiene dimensioni sorgente, modalità colore e PPI anche dopo preset e inversione.
+
+## Ritaglio Q34
+
+Trascinare la foto modifica la posizione fisica; spazio e trascinamento
+mantengono la navigazione indipendente. Scala foto indica il fattore rispetto
+al riempimento minimo alla rotazione corrente. Rotazione libera e spostamento
+passano da `core.transform.fill`, che limita il movimento e conserva 3 mm di
+originale oltre tutti i vertici del fronte. Reset ritaglio ripristina scala
+minima, centro e angolo zero. Cambiare formato conserva la trasformazione:
+Reset riapplica il riempimento al nuovo fronte.
+
+L'anteprima applica la stessa `Recipe.transform` del renderer: origine in mm
+foglio, rotazione oraria e scala mm/pixel. Zoom e pan restano esterni.
+La GUI di esportazione e le viste finali complete restano attività successive.
+`tests/test_crop.py` verifica controlli, reset, riserva ruotata e corrispondenza
+andata/ritorno delle coordinate; la regressione navigazione verifica il renderer.
+
+Prove Linux offscreen alle scale 100% e 150%, con sorgente sintetica RGB.
+Restano input/display fisici Windows, DPI misti e verifica di stampa.
+
+| Reset 100% | Rotazione 100% |
+|---|---|
+| ![](q34/reset-1.png) | ![](q34/rotazione-1.png) |
+
+| Reset 150% | Rotazione 150% |
+|---|---|
+| ![](q34/reset-1.5.png) | ![](q34/rotazione-1.5.png) |
+
+Il trascinamento conserva esattamente scala e angolo del modello, anche dopo
+un cambio formato e quando il fattore relativo supera l'intervallo mostrato
+dal controllo. I valori arrotondati dei campi non vengono riletti per spostare
+la foto. Con un formato che richiederebbe una scala maggiore, il drag conserva
+la scala esistente; Reset ripristina esplicitamente la copertura con riserva.
