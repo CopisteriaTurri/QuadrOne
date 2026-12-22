@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL.ImageQt import ImageQt
 from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from quadrone.core import Canvas, Preset, Recipe, Source
 from quadrone.core.geometry import geometry
+from quadrone.core.quality import quality
 from quadrone.core.transform import fill, to_sheet
 from quadrone.imaging import ImageReadError, open_image
 
@@ -40,6 +41,7 @@ class Preview(QWidget):
     def __init__(self):
         super().__init__()
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.guides_visible = True
         self.zoom = 1.0
         self.pan = QPointF()
         self.space = False
@@ -150,8 +152,26 @@ class Preview(QWidget):
             painter.scale(transform.scale_mm_per_px, transform.scale_mm_per_px)
             painter.drawPixmap(0, 0, self.pixmap)
             painter.restore()
-            painter.setPen(QColor("#67d6ce"))
-            painter.drawRect(QRectF(front.x0, front.y0, front.width, front.height))
+            if self.guides_visible:
+                guides = geometry(self.document.canvas, self.document.sides)
+                for rect, color in (
+                    (guides.graphic, "#dda06b"),
+                    (guides.sides, "#f2f3f5"),
+                    (guides.front, "#67d6ce"),
+                    (guides.safety, "#ffcf66"),
+                ):
+                    pen = QPen(QColor(color))
+                    pen.setCosmetic(True)
+                    painter.setPen(pen)
+                    if rect is not None:
+                        painter.drawRect(
+                            QRectF(rect.x0, rect.y0, rect.width, rect.height)
+                        )
+                for part in (1, 2):
+                    x = front.x0 + front.width * part / 3
+                    y = front.y0 + front.height * part / 3
+                    painter.drawLine(QPointF(x, front.y0), QPointF(x, front.y1))
+                    painter.drawLine(QPointF(front.x0, y), QPointF(front.x1, y))
             painter.end()
             return
         area = self.rect().adjusted(65, 50, -65, -50)
@@ -206,6 +226,10 @@ class Window(QMainWindow):
                 else "Funzione prevista nelle milestone successive"
             )
             toolbar.addWidget(button)
+        guides = toolbar.addAction("Guide: griglia, sicurezza, fianchi, risvolto")
+        guides.setCheckable(True)
+        guides.setChecked(True)
+        guides.toggled.connect(self.toggle_guides)
         center = QWidget()
         layout = QVBoxLayout(center)
         self.tabs = QTabBar()
@@ -374,7 +398,7 @@ class Window(QMainWindow):
             transform=replace(old, x_mm=old.x_mm + bx - cx, y_mm=old.y_mm + by - cy),
         )
         self.preview.document = self.document
-        self.preview.update()
+        self.update_status()
 
     def edit_photo(self, value=None, *, dx=0, dy=0):
         if self.document is None:
@@ -412,7 +436,7 @@ class Window(QMainWindow):
             )
         self.document = replace(doc, transform=transform)
         self.preview.document = self.document
-        self.preview.update()
+        self.update_status()
 
     def sync_format(self):
         for control in self.format_controls:
@@ -586,14 +610,21 @@ class Window(QMainWindow):
         self.update_status()
         self.preview.update()
 
+    def toggle_guides(self, visible):
+        self.preview.guides_visible = visible
+        self.preview.update()
+
     def update_status(self):
         message = "Nessun documento"
         if self.document is not None:
             document = self.document
             source, canvas = document.source, document.canvas
+            metrics = quality(document.transform)
             message = (
                 f"{source.width_px} × {source.height_px} px | "
                 f"{canvas.width_mm:g} × {canvas.height_mm:g} mm | "
+                f"{metrics.effective_ppi:.1f} PPI effettivi | "
+                f"× {metrics.enlargement:.2f} ingrandimento | "
                 f"{document.output.color.value} · 300 PPI uscita"
             )
         self.statusBar().showMessage(message)
@@ -626,9 +657,28 @@ def main():
             raise RuntimeError(
                 "QA fallita: all(not c.isEnabled() for c in window.document_controls)"
             )
+        from PySide6.QtCore import QPointF
+
         from quadrone.core import Canvas, Recipe, Source
 
         window.set_document(Recipe(Source("sintetico", 4000, 6000), Canvas(400, 600)))
+        original = window.document
+        window.toggle_guides(False)
+        if window.document != original or window.preview.guides_visible:
+            raise RuntimeError("QA: guide separate dalla ricetta")
+        window.toggle_guides(True)
+        window.photo_zoom.setValue(2)
+        expected = quality(window.document.transform)
+        if (
+            f"{expected.effective_ppi:.1f} PPI effettivi"
+            not in window.statusBar().currentMessage()
+        ):
+            raise RuntimeError("QA: qualità aggiornata durante il gesto")
+        status = window.statusBar().currentMessage()
+        window.preview.zoom_at(QPointF(100, 100), 1.2)
+        if status != window.statusBar().currentMessage():
+            raise RuntimeError("QA: navigazione indipendente dalla qualità")
+        window.preview.fit_view()
         for index, name in enumerate(("ritaglio", "fronte", "stampa")):
             QTest.mouseClick(
                 window.tabs,
