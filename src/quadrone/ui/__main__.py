@@ -94,9 +94,16 @@ class Preview(QWidget):
         super().focusOutEvent(event)
 
     def mousePressEvent(self, event):
-        if self.picking and self.document is not None and self.pixmap is not None:
+        if (
+            self.picking
+            and not self.space
+            and event.button() == Qt.MouseButton.LeftButton
+            and self.document is not None
+            and self.pixmap is not None
+        ):
             center = QPointF(self.rect().center())
             point = (event.position() - center - self.pan) / self.zoom
+            point += center - QPointF(self.width() / 2, self.height() / 2)
             front = geometry(self.document.canvas, self.document.sides).front
             x = point.x() / self.sheet_scale() + (front.x0 + front.x1) / 2
             y = point.y() / self.sheet_scale() + (front.y0 + front.y1) / 2
@@ -683,7 +690,11 @@ class Window(QMainWindow):
         settings = replace(
             self.document.borders,
             mode=BorderMode(self.border_mode.currentData()),
-            reserve_mm=self.border_offset.value(),
+            reserve_mm=(
+                self.border_offset.value()
+                if self.sender() is self.border_offset
+                else self.document.borders.reserve_mm
+            ),
             overrides=tuple(
                 (side, BorderMode(c.currentData()))
                 for side, c in self.border_sides.items()
@@ -700,6 +711,9 @@ class Window(QMainWindow):
                 rotation_deg=transform.rotation_deg,
                 reserve_mm=settings.reserve_mm,
             )
+            blocker = QSignalBlocker(self.photo_zoom)
+            self.photo_zoom.setValue(1)
+            del blocker
         self.document = replace(old, borders=settings, transform=transform)
         self.update_status()
         self.preview.document = self.document

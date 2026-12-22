@@ -49,3 +49,9 @@ copertura. Non è un confronto al 100% né la simulazione finale Q38.
 `Recipe.borders` conserva lo stato immutabile globale, tinta RGB, offset e
 override. I campi storici `Sides` restano compatibili; i nuovi controlli usano
 `Recipe.borders`. L'esportazione da GUI resta prevista nelle issue successive.
+
+Il contagocce segue esattamente la trasformazione di disegno anche con
+rotazione, zoom e pan; Spazio + trascina ha precedenza sul campionamento.
+Dopo una modifica dell'offset il controllo Scala foto torna a ×1, coerente
+con il riempimento ricalcolato. Cambiare soltanto modalità conserva anche
+un offset con precisione superiore a quella mostrata nel campo.

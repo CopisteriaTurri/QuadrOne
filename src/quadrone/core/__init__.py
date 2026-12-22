@@ -130,10 +130,16 @@ class BorderSettings:
             raise ValueError("Modalità globale non valida")
         if not isfinite(self.reserve_mm) or not 0 <= self.reserve_mm <= 30:
             raise ValueError("Offset compreso fra 0 e 30 mm richiesto")
-        if len(self.color) != 3 or any(
-            type(v) is not int or not 0 <= v <= 255 for v in self.color
+        if (
+            not isinstance(self.color, tuple)
+            or len(self.color) != 3
+            or any(type(v) is not int or not 0 <= v <= 255 for v in self.color)
         ):
             raise ValueError("Tinta RGB richiesta")
+        if not isinstance(self.overrides, tuple) or not all(
+            isinstance(item, tuple) and len(item) == 2 for item in self.overrides
+        ):
+            raise ValueError("Override dei lati non valido")
         names = [name for name, mode in self.overrides]
         if len(set(names)) != len(names) or any(
             name not in ("top", "right", "bottom", "left")

@@ -2,7 +2,16 @@ from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
-from quadrone.core import Canvas, Preset, PrintOptions, Recipe, Sides, Source, Transform
+from quadrone.core import (
+    BorderMode,
+    Canvas,
+    Preset,
+    PrintOptions,
+    Recipe,
+    Sides,
+    Source,
+    Transform,
+)
 
 
 @pytest.mark.parametrize(
@@ -42,3 +51,18 @@ def test_warning_and_revision():
 def test_source_dimensions(width):
     with pytest.raises(ValueError):
         Source("synthetic", width, 100)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"color": [1, 2, 3]},
+        {"overrides": [["left", BorderMode.MIRROR]]},
+        {"overrides": (["left", BorderMode.MIRROR],)},
+    ],
+)
+def test_border_settings_reject_mutable_containers(changes):
+    from quadrone.core import BorderSettings
+
+    with pytest.raises(ValueError):
+        BorderSettings(**changes)
