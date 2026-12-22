@@ -30,3 +30,28 @@ monitor fisico o stampa; le viste restano l'anteprima sorgente descritta in Q30.
 Il comando Guide dispone della scorciatoia Ctrl+G, disponibile anche quando
 la barra mostra il menu di overflow a 900 px. Reset ritaglio aggiorna subito
 sia i PPI effettivi sia il fattore di ingrandimento.
+
+Q36 collega Bordi globali (automatico, specchio, estendi pixel, tinta) ai quattro
+lati. La voce Globale mantiene il collegamento; una modalità esplicita sblocca
+il lato. Ripristina tutti al globale elimina gli override conservando modalità,
+tinta e offset globali. Il contagocce campiona la sorgente sRGB normalizzata,
+anche con zoom e pan; un click fuori dalla foto mantiene lo strumento attivo.
+Il campionamento imposta Tinta globale e conserva gli override espliciti.
+
+Originale conservato varia da 0 a 30 mm (iniziale 3 mm): cambiare il valore
+riapplica il riempimento centrato alla rotazione corrente e aggiorna la porzione
+conservata, visibile nella guida viola tratteggiata. Scala e posizione del
+ritaglio vengono quindi ricalcolate. L'anteprima dei bordi usa le coordinate del
+compositore Q16 con campionamento ridotto al pixel più vicino, senza modificare
+la sorgente. Le aree non coperte sono rosso scuro; Reset ritaglio ripristina la
+copertura. Non è un confronto al 100% né la simulazione finale Q38.
+
+`Recipe.borders` conserva lo stato immutabile globale, tinta RGB, offset e
+override. I campi storici `Sides` restano compatibili; i nuovi controlli usano
+`Recipe.borders`. L'esportazione da GUI resta prevista nelle issue successive.
+
+Il contagocce segue esattamente la trasformazione di disegno anche con
+rotazione, zoom e pan; Spazio + trascina ha precedenza sul campionamento.
+Dopo una modifica dell'offset il controllo Scala foto torna a ×1, coerente
+con il riempimento ricalcolato. Cambiare soltanto modalità conserva anche
+un offset con precisione superiore a quella mostrata nel campo.
