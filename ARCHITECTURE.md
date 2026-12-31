@@ -147,3 +147,17 @@ prima di invocare `compose_coordinates`; la preview ridotta conserva lo stesso
 spazio foglio del compositore. I campi modalità storici di `Sides` restano
 compatibili per i chiamanti esistenti. Il collegamento dell'export GUI resta
 alle issue successive.
+
+## Crocini Q37
+
+`Recipe.marks` contiene `MarksSettings` immutabile: modo colore (automatico,
+nero, bianco, personalizzato), tinta RGB, distanza in mm e spessore in punti.
+L'attivazione è `PrintOptions.marks`, unica fonte per on/off: disattivare e
+riattivare conserva i valori di `MarksSettings`. La UI mostra i valori
+iniziali (10 mm, 0,5 pt, automatico) e segnala la geometria incompatibile
+quando la distanza supera il margine disponibile. L'anteprima disegna i
+segmenti Q17 con terminazioni piatte, spessore fisico con minimo di 1,5 px
+visibile e, in automatico, nero o bianco per segmento in base al contrasto
+medio dello sfondo simulato (area grafica composta, margine bianco).
+`scripts/q37_qa.py` guida i controlli reali con foto sintetica; prove e limiti
+in `docs/q30-desktop.md`.
