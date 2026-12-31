@@ -10,6 +10,8 @@ from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
+    QColorDialog,
     QComboBox,
     QDockWidget,
     QDoubleSpinBox,
@@ -26,12 +28,20 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from quadrone.core import BorderMode, Canvas, Preset, Recipe, Source
+from quadrone.core import (
+    BorderMode,
+    Canvas,
+    MarkMode,
+    Preset,
+    Recipe,
+    Source,
+)
 from quadrone.core.geometry import geometry
 from quadrone.core.quality import quality
 from quadrone.core.transform import fill, to_sheet, to_source
 from quadrone.imaging import ImageReadError, open_image
 from quadrone.imaging.composition import Border, compose_coordinates
+from quadrone.imaging.marks import segments
 
 
 class Preview(QWidget):
@@ -193,6 +203,69 @@ class Preview(QWidget):
         self.border_cache = image
         return image
 
+    def marks_auto_color(self, seg):
+        """Contrasto per segmento: nero su fondo chiaro, bianco su fondo scuro.
+
+        Lo sfondo simula il renderer Q19: area grafica composta (anteprima
+        bordi ridotta) e margine esterno bianco; la foto non fuoriesce
+        dall'area grafica nel foglio finale.
+        """
+        area = geometry(self.document.canvas, self.document.sides).graphic
+        preview = self.border_preview()
+        length = max(abs(seg.x1 - seg.x0), abs(seg.y1 - seg.y0))
+        samples = max(2, min(64, int(length * 2) + 1))
+        total = 0.0
+        for i in range(samples):
+            t = (i + 0.5) / samples
+            x = seg.x0 + (seg.x1 - seg.x0) * t
+            y = seg.y0 + (seg.y1 - seg.y0) * t
+            if area.x0 <= x <= area.x1 and area.y0 <= y <= area.y1:
+                px = min(
+                    preview.width() - 1,
+                    max(0, int((x - area.x0) / area.width * preview.width())),
+                )
+                py = min(
+                    preview.height() - 1,
+                    max(0, int((y - area.y0) / area.height * preview.height())),
+                )
+                color = preview.pixelColor(px, py)
+                total += (
+                    0.2126 * color.red()
+                    + 0.7152 * color.green()
+                    + 0.0722 * color.blue()
+                )
+            else:
+                total += 255.0
+        return QColor("#000000") if total / samples >= 127.5 else QColor("#ffffff")
+
+    def _draw_marks(self, painter):
+        """Segmenti in mm; spessore fisico con minimo di 1,5 px visibile."""
+        marks = self.document.marks
+        try:
+            segs = segments(
+                geometry(self.document.canvas, self.document.sides),
+                distance_mm=marks.distance_mm,
+            )
+        except ValueError:
+            return
+        px_per_mm = self.sheet_scale() * self.zoom
+        physical_mm = marks.width_pt * 25.4 / 72
+        width_mm = max(physical_mm, 1.5 / px_per_mm) if px_per_mm > 0 else physical_mm
+        for seg in segs:
+            if marks.mode == MarkMode.AUTO:
+                color = self.marks_auto_color(seg)
+            elif marks.mode == MarkMode.WHITE:
+                color = QColor("#ffffff")
+            elif marks.mode == MarkMode.CUSTOM:
+                color = QColor(*marks.color)
+            else:
+                color = QColor("#000000")
+            pen = QPen(color)
+            pen.setWidthF(width_mm)
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(seg.x0, seg.y0), QPointF(seg.x1, seg.y1))
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor("#181a1d"))
@@ -215,14 +288,9 @@ class Preview(QWidget):
             painter.translate(self.width() / 2, self.height() / 2)
             painter.scale(factor, factor)
             painter.translate(-(front.x0 + front.x1) / 2, -(front.y0 + front.y1) / 2)
-            painter.save()
-            transform = self.document.transform
-            painter.translate(transform.x_mm, transform.y_mm)
-            painter.rotate(transform.rotation_deg)
-            painter.scale(transform.scale_mm_per_px, transform.scale_mm_per_px)
-            painter.drawPixmap(0, 0, self.pixmap)
-            painter.restore()
-            area = geometry(self.document.canvas, self.document.sides).graphic
+            layout = geometry(self.document.canvas, self.document.sides)
+            sheet, area = layout.sheet, layout.graphic
+            painter.fillRect(QRectF(0, 0, sheet.width, sheet.height), QColor("white"))
             painter.drawImage(
                 QRectF(area.x0, area.y0, area.width, area.height), self.border_preview()
             )
@@ -261,6 +329,8 @@ class Preview(QWidget):
                     y = front.y0 + front.height * part / 3
                     painter.drawLine(QPointF(x, front.y0), QPointF(x, front.y1))
                     painter.drawLine(QPointF(front.x0, y), QPointF(front.x1, y))
+            if self.document.output.marks:
+                self._draw_marks(painter)
             painter.end()
             return
         area = self.rect().adjusted(65, 50, -65, -50)
@@ -467,13 +537,46 @@ class Window(QMainWindow):
                 for name, values in (
                     ("Qualità", ["Lanczos"]),
                     ("Colore", ["RGB", "Grigio"]),
-                    ("Crocini", ["Automatico", "Nero", "Bianco"]),
                 ):
                     control = QComboBox()
                     control.addItems(values)
                     control.setEnabled(False)
                     self.document_controls.append(control)
                     form.addRow(name, control)
+                self.marks_enabled = QCheckBox("Crocini attivi")
+                self.marks_enabled.toggled.connect(self.edit_marks)
+                form.addRow(self.marks_enabled)
+                self.marks_mode = QComboBox()
+                for label, mode in (
+                    ("Automatico", MarkMode.AUTO),
+                    ("Nero", MarkMode.BLACK),
+                    ("Bianco", MarkMode.WHITE),
+                    ("Personalizzato", MarkMode.CUSTOM),
+                ):
+                    self.marks_mode.addItem(label, mode)
+                self.marks_mode.currentIndexChanged.connect(self.edit_marks)
+                form.addRow("Colore crocini", self.marks_mode)
+                self.marks_color = QPushButton("Tinta personalizzata")
+                self.marks_color.clicked.connect(self.pick_marks_color)
+                form.addRow(self.marks_color)
+                self.marks_distance = QDoubleSpinBox()
+                self.marks_distance.setRange(0, 100)
+                self.marks_distance.setSuffix(" mm")
+                self.marks_distance.setSingleStep(1)
+                self.marks_distance.setValue(10)
+                self.marks_distance.valueChanged.connect(self.edit_marks)
+                form.addRow("Distanza", self.marks_distance)
+                self.marks_width = QDoubleSpinBox()
+                self.marks_width.setRange(0.1, 10)
+                self.marks_width.setSuffix(" pt")
+                self.marks_width.setSingleStep(0.1)
+                self.marks_width.setValue(0.5)
+                self.marks_width.valueChanged.connect(self.edit_marks)
+                form.addRow("Spessore", self.marks_width)
+                self.marks_warning = QLabel("")
+                self.marks_warning.setWordWrap(True)
+                self.marks_warning.setStyleSheet("color: #ffcf66;")
+                form.addRow(self.marks_warning)
                 form.addRow(QLabel("Valori dimostrativi\nAnteprima non produttiva"))
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
@@ -719,6 +822,97 @@ class Window(QMainWindow):
         self.preview.document = self.document
         self.preview.update()
 
+    def sync_marks(self):
+        controls = [
+            self.marks_enabled,
+            self.marks_mode,
+            self.marks_color,
+            self.marks_distance,
+            self.marks_width,
+        ]
+        for control in controls:
+            control.setEnabled(self.document is not None)
+        if self.document is None:
+            self.marks_warning.setText("")
+            return
+        settings = self.document.marks
+        blocker = QSignalBlocker(self.marks_enabled)
+        self.marks_enabled.setChecked(self.document.output.marks)
+        del blocker
+        blocker = QSignalBlocker(self.marks_mode)
+        self.marks_mode.setCurrentIndex(self.marks_mode.findData(settings.mode))
+        del blocker
+        blocker = QSignalBlocker(self.marks_distance)
+        self.marks_distance.setMaximum(max(100, settings.distance_mm))
+        self.marks_distance.setValue(settings.distance_mm)
+        del blocker
+        blocker = QSignalBlocker(self.marks_width)
+        self.marks_width.setRange(
+            min(0.1, settings.width_pt), max(10, settings.width_pt)
+        )
+        self.marks_width.setValue(settings.width_pt)
+        del blocker
+        self.marks_color.setText("Tinta · #%02x%02x%02x" % settings.color)
+        self.marks_color.setEnabled(settings.mode == MarkMode.CUSTOM)
+        self._update_marks_warning()
+
+    def _update_marks_warning(self):
+        if self.document is None or not self.document.output.marks:
+            self.marks_warning.setText("")
+            return
+        try:
+            segments(
+                geometry(self.document.canvas, self.document.sides),
+                distance_mm=self.document.marks.distance_mm,
+            )
+        except ValueError:
+            self.marks_warning.setText(
+                "Geometria incompatibile: distanza troppo grande per i crocini"
+            )
+        else:
+            self.marks_warning.setText("")
+
+    def edit_marks(self, *_):
+        if self.document is None:
+            return
+        if self.sender() is self.marks_enabled:
+            self.document = replace(
+                self.document,
+                output=replace(
+                    self.document.output, marks=self.marks_enabled.isChecked()
+                ),
+            )
+        else:
+            settings = self.document.marks
+            if self.sender() is self.marks_distance:
+                settings = replace(settings, distance_mm=self.marks_distance.value())
+            elif self.sender() is self.marks_width:
+                settings = replace(settings, width_pt=self.marks_width.value())
+            else:
+                settings = replace(
+                    settings, mode=MarkMode(self.marks_mode.currentData())
+                )
+            self.document = replace(self.document, marks=settings)
+            self.marks_color.setEnabled(settings.mode == MarkMode.CUSTOM)
+        self._update_marks_warning()
+        self.preview.document = self.document
+        self.preview.update()
+
+    def pick_marks_color(self):
+        if self.document is None:
+            return
+        current = QColor(*self.document.marks.color)
+        color = QColorDialog.getColor(current, self, "Tinta crocini")
+        if color.isValid():
+            rgb = (color.red(), color.green(), color.blue())
+            self.document = replace(
+                self.document,
+                marks=replace(self.document.marks, color=rgb, mode=MarkMode.CUSTOM),
+            )
+            self.sync_marks()
+            self.preview.document = self.document
+            self.preview.update()
+
     def select_format(self, index):
         preset = self.presets.itemData(index)
         if preset is not None:
@@ -829,6 +1023,7 @@ class Window(QMainWindow):
         self.document = document
         self.sync_format()
         self.sync_borders()
+        self.sync_marks()
         self.preview.document = document
         self.preview.pixmap = None
         for control in (self.photo_zoom, self.rotation, self.reset_crop):

@@ -72,6 +72,13 @@ class BorderMode(StrEnum):
     SOLID = "solid"
 
 
+class MarkMode(StrEnum):
+    AUTO = "auto"
+    BLACK = "black"
+    WHITE = "white"
+    CUSTOM = "custom"
+
+
 @dataclass(frozen=True)
 class Sides:
     thickness_mm: float = 20.0
@@ -153,6 +160,33 @@ class BorderSettings:
 
 
 @dataclass(frozen=True)
+class MarksSettings:
+    """Crocini: modo colore, tinta, distanza e spessore in pt.
+
+    L'attivazione è `PrintOptions.marks`, unica fonte per on/off.
+    """
+
+    mode: MarkMode = MarkMode.AUTO
+    color: tuple[int, int, int] = (0, 0, 0)
+    distance_mm: float = 10.0
+    width_pt: float = 0.5
+
+    def __post_init__(self):
+        if not isinstance(self.mode, MarkMode):
+            raise ValueError("Modo crocini non valido")
+        if (
+            not isinstance(self.color, tuple)
+            or len(self.color) != 3
+            or any(type(v) is not int or not 0 <= v <= 255 for v in self.color)
+        ):
+            raise ValueError("Tinta RGB richiesta")
+        if not isfinite(self.distance_mm) or self.distance_mm < 0:
+            raise ValueError("Distanza finita non negativa richiesta")
+        if not isfinite(self.width_pt) or self.width_pt <= 0:
+            raise ValueError("Spessore positivo richiesto")
+
+
+@dataclass(frozen=True)
 class Recipe:
     source: Source
     canvas: Canvas
@@ -160,3 +194,4 @@ class Recipe:
     sides: Sides = field(default_factory=Sides)
     output: PrintOptions = field(default_factory=PrintOptions)
     borders: BorderSettings = field(default_factory=BorderSettings)
+    marks: MarksSettings = field(default_factory=MarksSettings)

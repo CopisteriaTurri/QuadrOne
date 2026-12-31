@@ -5,6 +5,8 @@ import pytest
 from quadrone.core import (
     BorderMode,
     Canvas,
+    MarkMode,
+    MarksSettings,
     Preset,
     PrintOptions,
     Recipe,
@@ -66,3 +68,48 @@ def test_border_settings_reject_mutable_containers(changes):
 
     with pytest.raises(ValueError):
         BorderSettings(**changes)
+
+
+def test_marks_settings_defaults():
+    settings = MarksSettings()
+    assert settings.mode == MarkMode.AUTO
+    assert settings.color == (0, 0, 0)
+    assert settings.distance_mm == 10.0
+    assert settings.width_pt == 0.5
+    recipe = Recipe(Source("sintetico", 600, 800), Canvas(400, 600))
+    assert recipe.marks == settings
+    assert recipe.output.marks is True
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"mode": "auto"},
+        {"color": [0, 0, 0]},
+        {"color": (0, 0)},
+        {"color": (0, 0, 256)},
+        {"distance_mm": -1},
+        {"distance_mm": float("nan")},
+        {"width_pt": 0},
+        {"width_pt": -0.5},
+        {"width_pt": float("inf")},
+    ],
+)
+def test_marks_settings_reject_invalid(changes):
+    with pytest.raises(ValueError):
+        MarksSettings(**changes)
+
+
+def test_marks_settings_immutable():
+    settings = MarksSettings()
+    with pytest.raises(FrozenInstanceError):
+        settings.distance_mm = 5.0
+
+
+def test_output_marks_is_single_switch():
+    from dataclasses import replace
+
+    recipe = Recipe(Source("sintetico", 600, 800), Canvas(400, 600))
+    off = replace(recipe, output=replace(recipe.output, marks=False))
+    assert off.output.marks is False
+    assert off.marks == recipe.marks

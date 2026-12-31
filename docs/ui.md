@@ -55,3 +55,13 @@ rotazione, zoom e pan; Spazio + trascina ha precedenza sul campionamento.
 Dopo una modifica dell'offset il controllo Scala foto torna a ×1, coerente
 con il riempimento ricalcolato. Cambiare soltanto modalità conserva anche
 un offset con precisione superiore a quella mostrata nel campo.
+
+Q37 rende operativi i crocini nel pannello Impostazioni: casella Crocini attivi
+(collega `PrintOptions.marks`), modo colore (Automatico, Nero, Bianco,
+Personalizzato con tinta da dialogo), distanza in mm (iniziale 10) e spessore
+in pt (iniziale 0,5). Disattivare e riattivare conserva tutti i valori; una
+distanza troppo grande per la geometria corrente mostra un avviso nel pannello.
+L'anteprima disegna i segmenti con terminazioni piatte e spessore fisico con
+minimo visibile di 1,5 px; in Automatico sceglie nero o bianco per segmento sul
+contrasto medio dello sfondo (area grafica e margine bianco, come il renderer
+Q19). Prove sintetiche in [Q37](q30-desktop.md#crocini-q37).

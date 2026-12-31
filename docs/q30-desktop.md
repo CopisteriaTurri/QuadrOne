@@ -150,5 +150,39 @@ Confronti sintetici Qt offscreen (100% e 150%):
 | ![](qa/q36/globale-1.5.png) | ![](qa/q36/offset-1.5.png) | ![](qa/q36/tinta-1.5.png) |
 
 Prova con eventi Qt: offset, click contagocce dopo zoom/pan, override e
-ripristino globale. Restano display fisici, input nativo Windows e DPI misti.
+ripristino globale. Restano da verificare display fisici, input nativo Windows e DPI misti.
 Nessuna stampa o destinazione esterna coinvolta.
+
+## Crocini Q37
+
+Crocini attivi (collega `PrintOptions.marks`), modo colore, tinta personalizzata,
+distanza e spessore sono operativi nel pannello Impostazioni. I valori iniziali
+sono 10 mm, 0,5 pt e Automatico; disattivare e riattivare conserva i valori. Una
+distanza incompatibile con la geometria mostra un avviso nel pannello. L'anteprima
+disegna i segmenti Q17 con terminazioni piatte, spessore fisico con minimo visibile
+di 1,5 px e contrasto automatico per segmento sul fondo simulato.
+
+Verifica riproducibile (finestra reale con foto sintetica, controlli veri e
+dialogo colore mockato, pannello scrollato a fondo, pixel della tinta verificati):
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1 uv run --locked --group q03 python scripts/q37_qa.py docs/q37
+QT_QPA_PLATFORM=offscreen QT_SCALE_FACTOR=1.5 uv run --locked --group q03 python scripts/q37_qa.py docs/q37
+```
+
+Confronti sintetici Qt offscreen (100% e 150%):
+
+| Automatici | Fondo chiaro | Personalizzati |
+|---|---|---|
+| ![](q37/auto-1.png) | ![](q37/auto-fondo-chiaro-1.png) | ![](q37/personalizzati-1.png) |
+| ![](q37/auto-1.5.png) | ![](q37/auto-fondo-chiaro-1.5.png) | ![](q37/personalizzati-1.5.png) |
+
+| Disattivati | Geometria incompatibile |
+|---|---|
+| ![](q37/disattivati-1.png) | ![](q37/incompatibile-1.png) |
+| ![](q37/disattivati-1.5.png) | ![](q37/incompatibile-1.5.png) |
+
+`tests/test_marks_ui.py` copre valori iniziali, switch on/off con conservazione,
+avviso di geometria, contrasto automatico e pixel della tinta nel preview.
+Restano da verificare display fisici, input nativo Windows e DPI misti.
+Il renderer TIFF continua a usare i crocini neri predefiniti. L’integrazione delle regolazioni con l’esportazione resta fuori da Q37.
