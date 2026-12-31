@@ -19,6 +19,7 @@ from quadrone.core import (
     Source,
 )
 from quadrone.core.geometry import geometry
+from quadrone.core.transform import fill
 from quadrone.imaging.marks import segments
 from quadrone.ui.__main__ import Window
 
@@ -155,7 +156,7 @@ def test_marks_auto_contrast_per_segment():
     assert dark.lightness() < 128
     for seg in segments(geo, distance_mm=10):
         color = preview.marks_auto_color(seg)
-        assert color in (QColor("#000000"), QColor("#ffffff"))
+        assert color == QColor("#ffffff")
     window.close()
     app.processEvents()
 
@@ -236,5 +237,67 @@ def test_color_preserves_existing_measurements():
     assert window.marks_width.value() == 0.05
     window.marks_mode.setCurrentIndex(window.marks_mode.findData(MarkMode.BLACK))
     assert window.document.marks == replace(settings, mode=MarkMode.BLACK)
+    window.close()
+    app.processEvents()
+
+
+def test_marks_width_small_value_dynamic_precision():
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    settings = MarksSettings(width_pt=0.001)
+    window.set_document(replace(_recipe(), marks=settings))
+    assert window.marks_width.decimals() >= 3
+    assert window.marks_width.value() == pytest.approx(0.001)
+
+    text = window.marks_width.text().replace(
+        window.marks_width.locale().decimalPoint(), "."
+    )
+    assert "0.001" in text
+    # Il minimo del controllo resta sempre positivo: zero non è inviabile.
+    assert window.marks_width.minimum() > 0
+    window.marks_width.setValue(0)
+    assert window.document.marks.width_pt > 0
+    assert window.marks_width.value() > 0
+    window.close()
+    app.processEvents()
+
+
+def test_border_preview_cache_reuse_on_marks_change():
+    app = QApplication.instance() or QApplication([])
+    window = _window_with_photo()
+    first = window.preview.border_preview()
+    window.marks_distance.setValue(6)
+    assert window.preview.document is window.document
+    assert window.preview.border_preview() is first
+    window.marks_enabled.setChecked(False)
+    assert window.preview.border_preview() is first
+    window.close()
+    app.processEvents()
+
+
+def test_border_preview_cache_invalidated_on_borders_change():
+    app = QApplication.instance() or QApplication([])
+    window = _window_with_photo()
+    first = window.preview.border_preview()
+    window.border_offset.setValue(8)
+    assert window.preview.border_preview() is not first
+    window.close()
+    app.processEvents()
+
+
+def test_marks_auto_white_on_dark_sample_all_segments():
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    recipe = _recipe()
+    front = geometry(recipe.canvas, recipe.sides).front
+    recipe = replace(recipe, transform=fill(recipe.source, front))
+    window.set_document(recipe)
+    window.preview.pixmap = QPixmap(600, 800)
+    window.preview.pixmap.fill(QColor(0, 0, 0))
+    geo = geometry(window.document.canvas, window.document.sides)
+    segs = segments(geo, distance_mm=window.document.marks.distance_mm)
+    assert len(segs) == 8
+    for seg in segs:
+        assert window.preview.marks_auto_color(seg) == QColor("#ffffff")
     window.close()
     app.processEvents()

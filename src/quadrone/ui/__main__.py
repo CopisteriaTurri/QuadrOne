@@ -158,8 +158,17 @@ class Preview(QWidget):
 
     def border_preview(self):
         """Aperçu ridotto con le coordinate globali del compositore Q16."""
-        settings = self.document.borders
-        key = (self.document, self.pixmap.cacheKey())
+        document = self.document
+        settings = document.borders
+        # La cache dipende solo da ciò che compone i bordi: i crocini e
+        # output.marks non la invalidano.
+        key = (
+            self.pixmap.cacheKey(),
+            document.canvas,
+            document.sides,
+            document.transform,
+            document.borders,
+        )
         if getattr(self, "border_cache_key", None) == key:
             return self.border_cache
         area = geometry(self.document.canvas, self.document.sides).graphic
@@ -847,8 +856,15 @@ class Window(QMainWindow):
         self.marks_distance.setValue(settings.distance_mm)
         del blocker
         blocker = QSignalBlocker(self.marks_width)
+        decimals = 2
+        while (
+            decimals < 323 and round(settings.width_pt, decimals) != settings.width_pt
+        ):
+            decimals += 1
+        self.marks_width.setDecimals(decimals)
         self.marks_width.setRange(
-            min(0.1, settings.width_pt), max(10, settings.width_pt)
+            max(10.0**-decimals, min(0.1, settings.width_pt)),
+            max(10, settings.width_pt),
         )
         self.marks_width.setValue(settings.width_pt)
         del blocker
